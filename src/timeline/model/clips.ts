@@ -9,7 +9,7 @@ export type ClipSpan = {
   readonly sourceLength: number | null
 }
 
-export type TrackShape = { readonly id: string; readonly kind: Kind; readonly locked?: boolean }
+export type TrackShape = { readonly id: string; readonly kind: Kind; readonly locked?: boolean; readonly packed?: boolean }
 
 export type Shape<C extends ClipSpan = ClipSpan> = {
   readonly revision: number
@@ -37,6 +37,8 @@ function gaps(shape: Shape, clip: ClipSpan, track: string): Gap[] {
   return out
 }
 
+export const isPacked = (shape: Shape, track: string) => !!shape.tracks.find(({ id }) => id === track)?.packed
+
 export function accepts(shape: Shape, clip: ClipSpan, track: string): boolean {
   const from = shape.tracks.find((row) => row.id === clip.track)
   const to = shape.tracks.find((row) => row.id === track)
@@ -45,6 +47,7 @@ export function accepts(shape: Shape, clip: ClipSpan, track: string): boolean {
 
 export function moved(shape: Shape, clip: ClipSpan, wanted: number, track: string): ClipSpan {
   const landing = accepts(shape, clip, track) ? track : clip.track
+  if (isPacked(shape, landing)) return { ...clip, track: landing, start: Math.max(0, wanted) }
   let best = Infinity
   let distance = Infinity
   for (const gap of gaps(shape, clip, landing)) {
@@ -66,7 +69,7 @@ export function trimmedStart(shape: Shape, clip: ClipSpan, wanted: number): Clip
 }
 
 export function trimmedEnd(shape: Shape, clip: ClipSpan, wanted: number): ClipSpan {
-  const after = neighbours(shape, clip, clip.track).find((other) => other.start >= end(clip))
+  const after = isPacked(shape, clip.track) ? undefined : neighbours(shape, clip, clip.track).find((other) => other.start >= end(clip))
   const media = clip.sourceLength === null ? Infinity : clip.start + clip.sourceLength - clip.sourceStart
   const to = Math.max(Math.min(wanted, after ? after.start : Infinity, media), clip.start + 1)
   return { ...clip, length: to - clip.start }
@@ -82,4 +85,13 @@ export function snap(value: number, targets: readonly number[], reach: number): 
 
 export function visible<C extends ClipSpan>(clips: readonly C[], from: number, to: number): C[] {
   return clips.filter((clip) => end(clip) >= from && clip.start <= to)
+}
+
+export function packedOrder(shape: Shape, clip: ClipSpan): string[] {
+  const before = shape.clips.find(({ id }) => id === clip.id)
+  const middle = clip.start + clip.length / 2
+  const others = neighbours(shape, clip, clip.track)
+  const moving = !!before && before.start !== clip.start && before.length === clip.length
+  const place = others.filter((other) => (moving ? other.start + other.length / 2 < middle : other.start < (before ?? clip).start)).length
+  return [...others.slice(0, place), clip, ...others.slice(place)].map(({ id }) => id)
 }

@@ -5,26 +5,32 @@ kind: system
 status: mixed
 summary: The editor's interface and the library it is made of.
 parent: null
-sourceRevision: "0e00f7e1e48caed27f0d06d8ce31fad9d44dad6e"
+sourceRevision: "SHA"
 sources:
   - src/index.ts
-  - workshop/editor/editor.tsx
+  - workshop/studio/studio.tsx
+  - workshop/studio/store.ts
 diagramLinks: {}
 ---
 
 # Video
 
-The library in `src` draws the parts and reports what a person did. It keeps no project. The editor in `workshop/editor` owns the project, its history and the playhead, and passes them down.
+The library in `src` draws the parts and reports what a person did. It keeps no project. The studio in `workshop/studio` owns the show, its history and the playhead, and passes them down. `workshop/stage` draws a shot in 3D from its description.
 
 ```mermaid
 flowchart LR
   Person --> Parts[Library parts]
-  Parts -->|one finished change| Project[Project and history]
+  Parts -->|one finished change| Project[Show and history]
   Project -->|revision, tracks, clips| Parts
+  Project -->|a shot| Stage[3D stage]
   Clock -->|frame| Parts
+  Clock -->|frame| Stage
   Parts -->|seek| Clock
 ```
 
-The parts, the timeline rules and the history are implemented. Making shots, the assistant's replies and export are pretended in the workshop.
+The parts, the timeline rules and the history are implemented. The agents' replies, the video service and export are pretended in the workshop.
 
 - [Drag a clip](drag-a-clip.md)
+- [A shot's life](shot-life.md)
+- [Record a camera move](record-a-camera-move.md)
+- [Tabs and places](tabs-and-places.md)

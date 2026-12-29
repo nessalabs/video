@@ -59,6 +59,28 @@ import Property from "../examples/property.tsx"
 import propertyCode from "../examples/property.tsx?raw"
 import ExportRow from "../examples/export-row.tsx"
 import exportRowCode from "../examples/export-row.tsx?raw"
+import TabStrip from "../examples/tab-strip.tsx"
+import tabStripCode from "../examples/tab-strip.tsx?raw"
+import SideList from "../examples/side-list.tsx"
+import sideListCode from "../examples/side-list.tsx?raw"
+import RowList from "../examples/row-list.tsx"
+import rowListCode from "../examples/row-list.tsx?raw"
+import SceneList from "../examples/scene-list.tsx"
+import sceneListCode from "../examples/scene-list.tsx?raw"
+import FocusWindow from "../examples/focus-window.tsx"
+import focusWindowCode from "../examples/focus-window.tsx?raw"
+import Chat from "../examples/chat.tsx"
+import chatCode from "../examples/chat.tsx?raw"
+import MentionBox from "../examples/mention-box.tsx"
+import mentionBoxCode from "../examples/mention-box.tsx?raw"
+import PersonCard from "../examples/person-card.tsx"
+import personCardCode from "../examples/person-card.tsx?raw"
+import CameraMap from "../examples/camera-map.tsx"
+import cameraMapCode from "../examples/camera-map.tsx?raw"
+import RecordButton from "../examples/record-button.tsx"
+import recordButtonCode from "../examples/record-button.tsx?raw"
+import Pacing from "../examples/pacing.tsx"
+import pacingCode from "../examples/pacing.tsx?raw"
 
 export type Item = { name: string; id: string; layout: "row" | "form" | "wide" | "stack" | "full"; note: string; Example: ComponentType; code: string }
 
@@ -78,6 +100,32 @@ export const catalogue: readonly { name: string; items: readonly Item[] }[] = [
       { name: "Tabs", id: "tabs", layout: "form", note: "", Example: Tabs, code: tabsCode },
       { name: "Dialog", id: "dialog", layout: "row", note: "", Example: Dialog, code: dialogCode },
       { name: "Divider", id: "divider", layout: "wide", note: "Drag to size two panels. Double-click to put it back.", Example: Divider, code: dividerCode },
+    ],
+  },
+  {
+    name: "Getting around",
+    items: [
+      { name: "Tab strip", id: "tab-strip", layout: "form", note: "A new tab opens the inbox. Delete closes one.", Example: TabStrip, code: tabStripCode },
+      { name: "Side list", id: "side-list", layout: "form", note: "", Example: SideList, code: sideListCode },
+      { name: "Row list", id: "row-list", layout: "wide", note: "A name and a few short values. Actions show on hover.", Example: RowList, code: rowListCode },
+      { name: "Scene list", id: "scene-list", layout: "form", note: "Click picks a shot, double-click opens its scene, right-click for the rest.", Example: SceneList, code: sceneListCode },
+      { name: "Focus window", id: "focus-window", layout: "row", note: "One thing, over everything else.", Example: FocusWindow, code: focusWindowCode },
+    ],
+  },
+  {
+    name: "Agents and people",
+    items: [
+      { name: "Chat", id: "chat", layout: "form", note: "Choices come up inside the talk.", Example: Chat, code: chatCode },
+      { name: "Mention box", id: "mention-box", layout: "form", note: "Type @ and a letter, then Enter.", Example: MentionBox, code: mentionBoxCode },
+      { name: "Person card", id: "person-card", layout: "row", note: "Hover a name for a card. ⌘ click opens the person.", Example: PersonCard, code: personCardCode },
+    ],
+  },
+  {
+    name: "Directing",
+    items: [
+      { name: "Camera map", id: "camera-map", layout: "form", note: "Drag the camera around the people.", Example: CameraMap, code: cameraMapCode },
+      { name: "Record button", id: "record-button", layout: "form", note: "Start turns into End, and it warns past the time it has.", Example: RecordButton, code: recordButtonCode },
+      { name: "Pacing", id: "pacing", layout: "wide", note: "How tense each scene is, as wide as it is long.", Example: Pacing, code: pacingCode },
     ],
   },
   {

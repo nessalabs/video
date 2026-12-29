@@ -11,6 +11,7 @@ export type ClipFace = {
   gain?: number
   state?: "ready" | "making" | "missing"
   progress?: number
+  said?: string
 }
 
 export type ClipProps = ClipSpan &
@@ -26,19 +27,18 @@ export type ClipProps = ClipSpan &
     onGrip?: (grip: Grip, event: PointerEvent<HTMLElement>) => void
   } & Pick<HTMLAttributes<HTMLElement>, "onKeyDown" | "onFocus" | "style" | "tabIndex">
 
-const nameRoom = 18
 
 export function Clip(props: ClipProps) {
-  const { kind, name, height, pixelsPerFrame, length, sourceStart, sourceLength, selected, lifted, muted, strip, peaks, gain, state = "ready", progress, onGrip, style, tabIndex = 0 } = props
+  const { kind, name, said: spoken = props.name, height, pixelsPerFrame, length, sourceStart, sourceLength, selected, lifted, muted, strip, peaks, gain, state = "ready", progress, onGrip, style, tabIndex = 0 } = props
   const width = Math.max(2, length * pixelsPerFrame)
   const [from, to] = props.window ?? [0, width]
-  const face = height - nameRoom
+  const face = height - (name ? 18 : 0)
   const grab = (grip: Grip) => (event: PointerEvent<HTMLElement>) => {
     event.stopPropagation()
     onGrip?.(grip, event)
   }
   const percent = progress === undefined ? "" : `, ${Math.round(progress * 100)}%`
-  const said = state === "making" ? `${name}, making${percent}` : state === "missing" ? `${name}, file missing` : name
+  const said = state === "making" ? `${spoken}, making${percent}` : state === "missing" ? `${spoken}, file missing` : spoken
   return (
     <div
       className={clsx("cr-clip")}
@@ -58,7 +58,7 @@ export function Clip(props: ClipProps) {
     >
       <div className="cr-clip-face">
         {state === "making" && progress !== undefined && <span className="cr-clip-progress" style={{ transform: `scaleX(${progress})` }} />}
-        {width > 28 && (
+        {width > 28 && name && (
           <span className="cr-clip-name small" style={{ paddingLeft: Math.max(0, from) }}>
             <span>{name}</span>
             {state === "making" && <span className="cr-clip-note">{progress === undefined ? "Making" : `${Math.round(progress * 100)}%`}</span>}

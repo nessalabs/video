@@ -12,15 +12,16 @@ const first: Shape = {
     { id: "v2", kind: "picture" },
     { id: "a1", kind: "voice" },
     { id: "v3", kind: "picture", locked: true },
+    { id: "p1", kind: "words", packed: true },
   ],
-  clips: [clip("a", "v1", 1, 2, 1, 4), clip("b", "v1", 4, 2, 0, 2), clip("c", "v2", 2, 3, 1, 5), clip("d", "a1", 0, 2), clip("e", "v3", 0, 1)],
+  clips: [clip("a", "v1", 1, 2, 1, 4), clip("b", "v1", 4, 2, 0, 2), clip("c", "v2", 2, 3, 1, 5), clip("d", "a1", 0, 2), clip("e", "v3", 0, 1), clip("f", "p1", 0, 2), clip("g", "p1", 2, 2)],
 }
 
 const span = 7
 const grips: Grip[] = ["body", "start", "end"]
 const events: DragEvent[] = [
   ...first.clips.flatMap(({ id }) => grips.map((grip): DragEvent => ({ type: "press", id, grip }))),
-  ...["v1", "v2", "a1", "v3", "nowhere"].flatMap((track) =>
+  ...["v1", "v2", "a1", "v3", "p1", "nowhere"].flatMap((track) =>
     Array.from({ length: span * 2 + 1 }, (_, i) => i - span).flatMap((by): DragEvent[] => [
       { type: "move", by, track, snapTo: [], reach: 0 },
       { type: "move", by, track, snapTo: [0, 3, 6], reach: 1 },
@@ -41,7 +42,7 @@ function broken(before: Shape, next: Step, drag: Drag, event: DragEvent): string
     if (shown.start < 0) return "a clip never starts before zero"
     if (![shown.start, shown.length, shown.sourceStart].every(Number.isInteger)) return "clips sit on whole frames"
     if (shown.sourceLength !== null && (shown.sourceStart < 0 || shown.sourceStart + shown.length > shown.sourceLength)) return "a trim stays inside the footage"
-    if (before.clips.some((other) => other.id !== shown.id && other.track === shown.track && other.start < end(shown) && shown.start < end(other))) return "clips never overlap"
+    if (!track.packed && before.clips.some((other) => other.id !== shown.id && other.track === shown.track && other.start < end(shown) && shown.start < end(other))) return "clips never overlap"
     if (track.locked || track.kind !== before.tracks.find(({ id }) => id === original.track)?.kind) return "a clip lands only on an open track of its kind"
     const grip = drag.phase === "resting" ? null : drag.grip
     if (grip === "body" && (shown.length !== original.length || shown.sourceStart !== original.sourceStart)) return "moving never trims"
@@ -113,7 +114,7 @@ for (const [rule, mutant] of breakages) {
 }
 
 test("a moved clip lands on the nearest free place", () => {
-  for (const subject of first.clips.filter(({ track }) => track !== "v3")) {
+  for (const subject of first.clips.filter(({ track }) => !["v3", "p1"].includes(track))) {
     for (const track of ["v1", "v2"].filter(() => subject.track !== "a1")) {
       for (let wanted = -4; wanted < 14; wanted += 1) {
         const others = first.clips.filter((other) => other.track === track && other.id !== subject.id)

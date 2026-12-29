@@ -17,6 +17,15 @@
 .cr-lane { position: absolute; inset-inline: 0; background: var(--lane); }
 .cr-lane[data-locked] { background: repeating-linear-gradient(135deg, var(--lane) 0 6px, var(--field) 6px 7px); }
 
+.cr-clip-place { position: absolute; }
+.cr-clip-place[data-lifted] { z-index: 3; opacity: 0.92; }
+.cr-bands { position: absolute; inset-inline: 0; background: var(--ground); }
+.cr-band { position: absolute; inset-block: 0 2px; padding: 0 2px 0 0; border: 0; background: none; color: var(--ink-quiet); font: inherit; font-family: var(--font-sans); text-align: left; overflow: hidden; }
+.cr-band span { display: block; height: 100%; padding: 0 6px; line-height: 21px; background: var(--field); border-radius: var(--radius-clip); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cr-band[aria-pressed="true"] span { background: var(--ink); color: var(--on-ink); }
+.cr-band:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .cr-band:hover:not([aria-pressed="true"]) span { background: var(--field-hover); color: var(--ink); } }
+
 .cr-clip { position: relative; border-radius: var(--radius-clip); touch-action: none; font-family: var(--font-sans); outline: 0 solid transparent; cursor: default; }
 .cr-clip-face { position: absolute; inset: 0 1px 0 0; border-radius: inherit; overflow: hidden; }
 .cr-clip[data-kind="picture"] .cr-clip-face { background: var(--picture); color: var(--on-picture); }
@@ -54,6 +63,10 @@
 .cr-waveform path { fill: currentColor; }
 
 .cr-join { position: absolute; z-index: 2; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; border: 0; border-radius: var(--radius-clip); background: var(--ink); color: var(--on-ink); display: grid; place-items: center; }
+.cr-join[data-quiet] { width: 12px; height: 20px; margin-left: -6px; background: var(--field); color: transparent; box-shadow: 0 0 0 2px var(--ground); }
+.cr-join[data-quiet] svg { display: none; }
+.cr-join[aria-pressed="true"] { background: var(--ink); box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink); }
+@media (hover: hover) { .cr-join[data-quiet]:hover { background: var(--ink); } }
 .cr-join svg { width: 14px; height: 14px; }
 .cr-proposal { position: absolute; z-index: 2; pointer-events: none; border-radius: var(--radius-clip); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 60%, transparent) 0 1px, transparent 1px 5px), color-mix(in srgb, var(--ground) 60%, transparent); box-shadow: inset 0 0 0 1px var(--ink); }
 .cr-snap { position: absolute; inset-block: 0; left: -1px; width: 1px; background: var(--ink); z-index: 4; pointer-events: none; }

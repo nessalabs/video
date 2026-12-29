@@ -1,6 +1,6 @@
 .gl { height: 100%; display: flex; }
-.gl nav { flex: none; width: 216px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--window); }
-.gl nav .cr-field { background: var(--ground); }
+.gl > nav { flex: none; width: 216px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--window); }
+.gl > nav .cr-field { background: var(--ground); }
 .gl-nav-top { display: flex; justify-content: space-between; }
 .gl-links { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--field-hover) transparent; }
 .gl-links > div { margin-top: 12px; }
@@ -39,4 +39,4 @@
 .gl-meters { display: flex; gap: 32px; height: 160px; padding: 8px 0; }
 .gl-narrow { width: 220px; }
 .gl-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
-@media (max-width: 720px) { .gl { flex-direction: column; } .gl nav { width: auto; } .gl-links { display: none; } .gl-colours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .gl { flex-direction: column; } .gl > nav { width: auto; } .gl-links { display: none; } .gl-colours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

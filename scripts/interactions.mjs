@@ -19,11 +19,13 @@ const server = createServer(async ({ url, headers }, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done))
 const home = `http://127.0.0.1:${server.address().port}/`
 const browser = await chromium.launch()
-const wanted = process.argv.slice(2).join(" ").toLowerCase()
+const wanted = process.argv.slice(2).join(" ").toLowerCase().split("; ")
 const shots = process.env.SHOTS
 
 const checks = []
-const check = (name, run, size = { width: 1440, height: 900 }) => checks.push({ name, run, size })
+const large = { width: 1440, height: 900 }
+const check = (name, run, size = large) => checks.push({ name, run, size, at: "#bench" })
+const inStudio = (name, at, run, size = large) => checks.push({ name, run, size, at })
 
 const centre = async (target) => {
   const box = await target.boundingBox()
@@ -359,9 +361,290 @@ check("the components page opens and shows code", async (page) => {
   await page.locator("#slider").scrollIntoViewIfNeeded()
   await page.locator("#slider").getByRole("button", { name: "Show code" }).click()
   assert.match(await page.locator("#slider pre").innerText(), /@nessalabs\/video-ui/)
-  await button(page, "Editor").click()
-  await page.locator(".cr-timeline").waitFor()
+  await button(page, "Studio").click()
+  await page.locator(".st .cr-timeline").waitFor()
 })
+
+const scenes = (page) => page.getByRole("group", { name: "Scenes" })
+const inScene = (page) => page.getByRole("dialog")
+const send = async (page, box, text) => {
+  await page.getByRole("textbox", { name: box }).fill(text)
+  await page.keyboard.press("Enter")
+}
+const choose = async (page, name, option) => {
+  await page.getByRole("combobox", { name, exact: true }).click()
+  await page.getByRole("option", { name: option, exact: true }).click()
+}
+const looks = async (page) => page.locator((await page.locator(".cr-focus canvas").count()) ? ".cr-focus canvas" : ".cr-viewer canvas").first().evaluate((node) => {
+  const small = document.createElement("canvas")
+  small.width = 64
+  small.height = 36
+  const pen = small.getContext("2d", { willReadFrequently: true })
+  pen.drawImage(node, 0, 0, 64, 36)
+  return [...pen.getImageData(0, 0, 64, 36).data]
+})
+const differ = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length
+const settled = async (page) => {
+  let last = await looks(page)
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(120)
+    const next = await looks(page)
+    if (differ(last, next) < 0.01 && next.some((value, k) => k % 4 !== 3 && value > 12)) return next
+    last = next
+  }
+  return last
+}
+const until = async (what, test) => {
+  for (let i = 0; i < 80; i++) {
+    if (await test()) return
+    await new Promise((done) => setTimeout(done, 100))
+  }
+  assert.fail(what)
+}
+
+inStudio("hovering a shot plays it in the viewer, and leaving goes back", "", async (page) => {
+  const before = await settled(page)
+  await scenes(page).getByText("June, not looking at the lantern").hover()
+  await until("the picture changes", async () => differ(before, await looks(page)) > 8)
+  const first = await looks(page)
+  await until("it plays", async () => differ(first, await looks(page)) > 0.02)
+  await page.getByRole("slider", { name: "Playhead" }).hover()
+  await until("it goes back", async () => differ(before, await looks(page)) < 1)
+})
+
+inStudio("F and right-click both open a shot's scene, and Escape goes back", "", async (page) => {
+  await scenes(page).getByText("Bram over her shoulder").click()
+  await page.keyboard.press("f")
+  await inScene(page).getByRole("combobox", { name: "Scene", exact: true }).filter({ hasText: "The pier" }).waitFor()
+  await page.keyboard.press("Escape")
+  await inScene(page).waitFor({ state: "detached" })
+  await page.locator('.cr-clip[aria-label^="3B"]').click({ button: "right" })
+  await page.getByRole("menuitem", { name: /Focus on 3B/ }).click()
+  await inScene(page).getByRole("combobox", { name: "Scene", exact: true }).filter({ hasText: "Radio room" }).waitFor()
+})
+
+inStudio("dragging a shot moves it past the next one, and undo puts it back", "", async (page) => {
+  const names = () => page.locator(".cr-clip[data-kind=picture]").evaluateAll((all) => all.sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((one) => one.getAttribute("aria-label").replace(/^\S+ /, "")))
+  const before = await names()
+  const one = await centre(page.locator('.cr-clip[aria-label^="2B"]'))
+  const next = await centre(page.locator('.cr-clip[aria-label^="2C"]'))
+  await drag(page, { x: one.cx, y: one.cy }, { x: next.x + next.width - one.cx + 6 })
+  const after = await names()
+  assert.deepEqual([after[4], after[5]], [before[5], before[4]])
+  await page.keyboard.press("Control+z")
+  assert.deepEqual(await names(), before)
+})
+
+inStudio("talking changes the drawn person, and undo changes them back", "#/edit/s1/e3/e3s2", async (page) => {
+  const before = await settled(page)
+  await send(page, "Message about The pier", "put @june in a red coat, looking away")
+  await page.getByText(/is in the red coat/).waitFor()
+  await until("the picture changes", async () => differ(before, await looks(page)) > 0.1)
+  await button(page, "Undo").last().click()
+  await page.getByText("Undone").waitFor()
+  await until("the picture is back", async () => differ(before, await looks(page)) < 0.05)
+})
+
+inStudio("outfits come up as pictures in the chat, and picking one dresses the scene", "#/edit/s1/e3/e3s2", async (page) => {
+  const before = await settled(page)
+  await send(page, "Message about The pier", "show me three outfits for @june")
+  const options = page.locator(".cr-chat-options button")
+  await options.first().waitFor()
+  assert.equal(await options.locator("img").count(), 3)
+  await options.first().click()
+  assert.equal(await options.first().getAttribute("aria-pressed"), "true")
+  await until("the picture changes", async () => differ(before, await looks(page)) > 0.3)
+})
+
+inStudio("@ offers people, and Enter puts the name in", "#/edit/s1/e3/e3s2", async (page) => {
+  const box = page.getByRole("textbox", { name: "Message about The pier" })
+  await box.click()
+  await page.keyboard.type("make @br")
+  await page.getByRole("option", { name: /Bram Teller/ }).waitFor()
+  await page.keyboard.press("Enter")
+  assert.equal(await box.inputValue(), "make @bram ")
+})
+
+inStudio("dragging the picture turns the camera in one undo step", "#/edit/s1/e3/e3s2", async (page) => {
+  const before = await settled(page)
+  await page.getByRole("tab", { name: "Edit", exact: true }).click()
+  await page.getByRole("tab", { name: "Camera" }).click()
+  const angle = await number(slider(page, "Angle"))
+  const view = await centre(page.locator(".st-scene-view"))
+  await drag(page, { x: view.cx, y: view.cy }, { x: 120 })
+  assert(Math.abs((await number(slider(page, "Angle"))) - angle) > 20)
+  await until("the picture turns", async () => differ(before, await looks(page)) > 2)
+  await button(page, "Undo camera").click()
+  assert.equal(await number(slider(page, "Angle")), angle)
+})
+
+inStudio("a recorded move warns past the scene's time, and keeping it plays it back", "#/edit/s1/e3/e3s1", async (page) => {
+  await page.getByRole("tab", { name: "Edit", exact: true }).click()
+  const time = page.getByRole("spinbutton", { name: "Scene time" })
+  await time.dblclick()
+  await time.press("Control+a")
+  await time.pressSequentially("7.5")
+  await time.press("Enter")
+  await page.getByRole("tab", { name: "Camera" }).click()
+  await button(page, "Record camera movement").click()
+  await button(page, "End recording").waitFor()
+  const view = await centre(page.locator(".st-scene-view"))
+  await drag(page, { x: view.cx, y: view.cy }, { x: 200 })
+  await page.getByText(/over the scene.s time/).waitFor()
+  await button(page, "End recording").click()
+  await page.getByText(/s recorded/).waitFor()
+  await button(page, "Keep").click()
+  await page.getByRole("combobox", { name: "Camera move" }).filter({ hasText: "Your recording" }).waitFor()
+})
+
+inStudio("clicking a sound shows its settings, with five versions to choose from", "#/edit/s1/e3/e3s2", async (page) => {
+  await inScene(page).locator('.cr-clip[aria-label="Foghorn"]').click()
+  await page.getByRole("heading", { name: "Foghorn" }).waitFor()
+  await button(page, "Make five versions").click()
+  await page.getByRole("radio", { name: "Version 3" }).click()
+  assert.equal(await page.getByRole("radio", { name: "Version 3" }).getAttribute("aria-checked"), "true")
+  await button(page, "Back to the shot").click()
+  await page.getByRole("tablist", { name: "Shot settings" }).waitFor()
+})
+
+inStudio("a transition is changed on the right, and shows on the timeline", "#/edit/s1/e3/e3s2", async (page) => {
+  await button(page, "Cut to 2C").click()
+  await choose(page, "Transition", "Dissolve")
+  await button(page, "Dissolve to 2C").waitFor()
+})
+
+inStudio("okay makes the video, stop stops it, and it can be made again", "#/edit/s1/e3/e3s3", async (page) => {
+  await page.getByRole("button", { name: /Okay, make the video/ }).click()
+  await page.getByText("Making 3 videos").waitFor()
+  await button(page, "Stop").click()
+  await page.getByRole("button", { name: /Make the video/ }).click()
+  await page.getByText("Video is ready").waitFor({ timeout: 12000 })
+})
+
+inStudio("a change after the video marks it old, with what it costs to make again", "#/edit/s1/e3/e3s1", async (page) => {
+  await page.getByText("Video is ready").waitFor()
+  await send(page, "Message about Boathouse kitchen", "make it warmer")
+  await page.getByRole("button", { name: /Make 1 again/ }).waitFor()
+})
+
+inStudio("colouring an asset changes its clips, and chosen videos can be made again", "#/asset/s1/-/a-kettle", async (page) => {
+  await button(page, "Edit").click()
+  await page.getByLabel("Enamel").fill("#2f7d4a")
+  await page.getByRole("button", { name: /Regenerate 5 videos/ }).waitFor()
+  await page.getByRole("checkbox").first().uncheck()
+  await page.getByRole("button", { name: /Regenerate 4 videos/ }).waitFor()
+  await button(page, "Done").click()
+  await page.getByRole("navigation", { name: "Red kettle sections" }).getByRole("button", { name: "Versions" }).click()
+  await page.getByText("Before this change").hover()
+  await button(page, "Use this").first().click()
+  await page.getByText("Before going back").waitFor()
+})
+
+inStudio("the script shows only one person when asked, and a line changes the episode", "#/script/s1/e3", async (page) => {
+  await choose(page, "Show lines of", "Noor Hadley")
+  assert.equal(await page.locator(".st-script-scene").count(), 1)
+  await choose(page, "Show lines of", "Everyone")
+  assert.equal(await page.locator(".st-script-scene").count(), 4)
+  await page.getByRole("textbox", { name: /June.s line in 2B/ }).fill("I was awake.")
+  await button(page, "Edit").click()
+  await page.locator('.cr-clip[aria-label="June: I was awake."]').waitFor()
+})
+
+inStudio("a new tab opens the inbox, and the first tab is as it was", "", async (page) => {
+  await scenes(page).getByText("Noor at the door").click()
+  const at = await playhead(page)
+  await button(page, "New tab").click()
+  await page.getByRole("heading", { name: "Inbox" }).waitFor()
+  await page.getByRole("tab", { name: /The wrong light/ }).click()
+  assert.equal(await playhead(page), at)
+})
+
+inStudio("the inbox sorts what is dropped in, and links to where it went", "#/inbox", async (page) => {
+  await send(page, "Add to the inbox", "What if Bram lost his cap?")
+  const row = page.getByRole("row").filter({ hasText: "lost his cap" })
+  await row.getByText("Story idea").waitFor()
+  await row.getByRole("button", { name: "Bram Teller" }).click()
+  await page.getByRole("heading", { name: "Bram Teller", level: 1 }).waitFor()
+})
+
+inStudio("describing someone draws them, and adding them opens their page", "#/create", async (page) => {
+  await send(page, "Describe it", "A tall old captain called Ida Marsh in a blue coat")
+  await page.locator(".st-made img").waitFor()
+  assert.equal(await page.getByRole("textbox", { name: "Name" }).inputValue(), "Ida Marsh")
+  await page.getByRole("button", { name: /^Add to/ }).click()
+  await page.getByRole("heading", { name: "Ida Marsh", level: 1 }).waitFor()
+})
+
+inStudio("clothes that change mid-scene are found, linked and matched", "#/character/s1/-/june/consistency", async (page) => {
+  await button(page, "Red jumper in 2B").waitFor()
+  await button(page, "Match the rest").click()
+  await button(page, "Red jumper in 2B").waitFor({ state: "detached" })
+})
+
+inStudio("the project agent drafts a scene and opens it", "", async (page) => {
+  await page.keyboard.press("Control+l")
+  await send(page, "Message the agent", "add a scene where @june climbs the lighthouse at night")
+  await button(page, "Open scene 5").click()
+  await inScene(page).getByRole("combobox", { name: "Scene", exact: true }).filter({ hasText: "5" }).waitFor()
+})
+
+inStudio("what the agent did links to the exact place", "", async (page) => {
+  await button(page, "Agent").click()
+  await page.getByRole("tab", { name: "Done", exact: true }).click()
+  await page.getByRole("button", { name: /lantern closer in 2B/ }).click()
+  await inScene(page).getByText(/2B/).first().waitFor()
+  assert((await playhead(inScene(page))) > 60)
+})
+
+inStudio("sidebars stay closed while editing and list only the open thing's sections", "", async (page) => {
+  assert.equal(await page.locator(".st-side").count(), 0)
+  await page.getByRole("tab", { name: "Mara Voss" }).click()
+  await page.getByRole("navigation", { name: "Mara Voss sections" }).getByRole("button", { name: "Traits" }).click()
+  await slider(page, "Laughs when she is cornered").waitFor()
+  await page.keyboard.press("Control+\\")
+  assert.equal(await page.locator(".st-side").count(), 0)
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Looks" }).click()
+  await page.getByText("Her father’s raincoat").waitFor()
+})
+
+inStudio("a place carries its season and episode over", "", async (page) => {
+  await page.getByRole("navigation", { name: "Episode" }).getByRole("button", { name: "Characters" }).click()
+  assert.equal(await page.getByRole("row").count(), 6)
+  await choose(page, "Episode", "2  The logbook")
+  assert.equal(await page.getByRole("row").count(), 4)
+  await choose(page, "Season", "All seasons")
+  assert.equal(await page.getByRole("row").count(), 6)
+})
+
+inStudio("a new series starts from a sentence", "#/inbox", async (page) => {
+  await button(page, "Slack Tide").click()
+  assert.equal(await page.getByRole("menuitem", { name: /movie, coming soon/ }).getAttribute("aria-disabled"), "true")
+  await page.getByRole("menuitem", { name: "New series" }).click()
+  await send(page, "What the series is about", "Two brothers run a night train")
+  await send(page, "What happens next", "The train stops at a pier. Nobody gets off.")
+  assert.equal(await page.locator(".st-script-scene").count(), 2)
+})
+
+inStudio("a name shows a card on hover, and opens the person with command and click", "", async (page) => {
+  const mara = page.locator(".st-who").getByRole("button", { name: "Mara" })
+  await mara.hover()
+  await page.getByText("Salvage diver, 34").waitFor()
+  await mara.click({ modifiers: ["Control"] })
+  await page.getByRole("heading", { name: "Mara Voss", level: 1 }).waitFor()
+  assert.equal(await page.getByRole("tab").count(), 3)
+})
+
+const places = ["", "#/edit/s1/e3/e3s2", "#/script/s1/e3", "#/season/s1", "#/character/s1/e3/mara", "#/character/s1/-/june/consistency", "#/asset/s1/-/a-light", "#/inbox"]
+for (const width of [1440, 720, 400]) {
+  for (const at of places) {
+    inStudio(`the studio fits at ${width} ${at}`, at, async (page) => {
+      await page.waitForTimeout(250)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+      const wide = await page.evaluate(() => [...document.querySelectorAll(".st-main, .st-place:not([hidden]), .st-bar, .st-top, .cr-focus, .cr-focus > header, .st-scene")].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.className))
+      assert.deepEqual(wide, [])
+    }, { width, height: 850 })
+  }
+}
 
 for (const width of [1440, 720, 400]) {
   for (const view of ["", "#components"]) {
@@ -374,28 +657,28 @@ for (const width of [1440, 720, 400]) {
   }
 }
 
-const run = async ({ name, run, size }, i) => {
+const run = async ({ name, run, size, at }, i) => {
   const page = await browser.newPage({ viewport: size, colorScheme: "dark" })
-  page.setDefaultTimeout(4000)
+  page.setDefaultTimeout(at === "#bench" ? 4000 : 12000)
   const problems = []
   page.on("pageerror", (error) => problems.push(error.message))
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()))
   try {
-    await page.goto(home)
-    await page.locator(".cr-timeline").waitFor()
+    await page.goto(home + at)
+    await page.locator(at === "#bench" ? ".ed .cr-timeline" : ".cr-root").first().waitFor()
     await run(page)
     assert.deepEqual(problems, [])
     console.log(`ok   ${name}`)
     return true
   } catch (error) {
     console.log(`FAIL ${name}\n     ${String(error.message).split("\n").slice(0, 6).join("\n     ")}`)
-    if (shots) await page.screenshot({ path: join(shots, `fail-${i}.png`) })
+    if (shots) await page.screenshot({ path: join(shots, `fail-${i}.png`) }).catch(() => {})
     return false
   } finally {
     await page.close()
   }
 }
-const queue = checks.filter(({ name }) => name.toLowerCase().includes(wanted)).map((one, i) => [one, i])
+const queue = checks.filter(({ name }) => wanted.some((words) => name.toLowerCase().includes(words))).map((one, i) => [one, i])
 let failed = 0
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let next = queue.shift(); next; next = queue.shift()) if (!(await run(...next))) failed += 1

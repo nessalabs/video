@@ -33,7 +33,7 @@ export function Menu({ items, children, on = "click", align = "start", open }: M
   )
 }
 
-export type SelectOption = { value: string; name: string; note?: string }
+export type SelectOption = { value: string; name: string; note?: string; disabled?: boolean }
 
 export type SelectProps = {
   label: string
@@ -55,7 +55,7 @@ export function Select({ label, value, options, onChange, look = "field", disabl
         <Picker.Content className="cr-float cr-menu body" position="popper" sideOffset={4} collisionPadding={8}>
           <Picker.Viewport>
             {options.map((option) => (
-              <Picker.Item key={option.value} value={option.value} className="cr-menu-item cr-option">
+              <Picker.Item key={option.value} value={option.value} disabled={option.disabled} className="cr-menu-item cr-option">
                 <Picker.ItemText>{option.name}</Picker.ItemText>
                 {option.note && <span className="cr-note small">{option.note}</span>}
                 <Picker.ItemIndicator className="cr-option-check"><Check aria-hidden /></Picker.ItemIndicator>

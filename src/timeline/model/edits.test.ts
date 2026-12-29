@@ -1,3 +1,4 @@
+import { packedOrder } from "./clips.ts"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { end, type ClipSpan, type Shape } from "./clips.ts"
@@ -68,4 +69,14 @@ test("an added clip takes the nearest free place", () => {
 
 test("marks after a cut move with it and marks inside it land on the seam", () => {
   assert.deepEqual([0, 3, 4, 5, 9].map((frame) => shifted(frame, 3, 5)), [0, 3, 3, 3, 7])
+})
+
+test("a packed track puts a dropped clip between its neighbours and keeps the order on a trim", () => {
+  const clips = ["a", "b", "c"].map((id, i) => ({ id, track: "p", start: i * 10, length: 10, sourceStart: 0, sourceLength: null }))
+  const shape = { revision: 0, tracks: [{ id: "p", kind: "picture" as const, packed: true }], clips }
+  assert.deepEqual(packedOrder(shape, { ...clips[0]!, start: 13 }), ["b", "a", "c"])
+  assert.deepEqual(packedOrder(shape, { ...clips[2]!, start: 0 }), ["c", "a", "b"])
+  assert.deepEqual(packedOrder(shape, { ...clips[1]!, start: 11 }), ["a", "b", "c"])
+  assert.deepEqual(packedOrder(shape, { ...clips[0]!, length: 40 }), ["a", "b", "c"])
+  assert.deepEqual(packedOrder(shape, { ...clips[1]!, start: 14, length: 6 }), ["a", "b", "c"])
 })

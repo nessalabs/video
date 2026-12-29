@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Button, Dialog, ExportRow, Property, Select, Switch } from "../../src/index.ts"
 
-export function ExportDialog({ trigger, length }: { trigger: ReactNode; length: number }) {
+export function ExportDialog({ trigger, length, name = "Two days in the dunes" }: { trigger: ReactNode; length: number; name?: string }) {
   const [open, setOpen] = useState(false)
   const [size, setSize] = useState("1080")
   const [format, setFormat] = useState("mp4")
@@ -33,7 +33,7 @@ export function ExportDialog({ trigger, length }: { trigger: ReactNode; length: 
           <Property name="Length"><span className="time">{Math.round(length)} s</span></Property>
         </div>
       ) : (
-        <ExportRow name={`Two days in the dunes.${format}`} state={running ? "running" : "done"} progress={progress} onStop={() => setProgress(null)} />
+        <ExportRow name={`${name}.${format}`} state={running ? "running" : "done"} progress={progress} onStop={() => setProgress(null)} />
       )}
       {progress === 1 && <p className="small ed-note">Sample: no file was written.</p>}
     </Dialog>

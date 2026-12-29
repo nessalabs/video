@@ -1,5 +1,6 @@
 import { Blend } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import { Menu, type MenuItem } from "../controls/menu.tsx"
 import { Clip, type ClipFace } from "./clip.tsx"
 import { resting, step, type Drag, type DragEvent } from "./model/clip-drag.ts"
 import { end, visible, type ClipSpan, type Grip, type Shape, type TrackShape } from "./model/clips.ts"
@@ -10,7 +11,8 @@ import { TrackHeader } from "./track-header.tsx"
 
 export type TimelineClip = ClipSpan & ClipFace
 export type TimelineTrack = TrackShape & { name: string; height?: number; off?: boolean }
-export type Join = { track: string; at: number; name: string }
+export type Band = { id: string; from: number; to: number; name: string; on?: boolean }
+export type Join = { track: string; at: number; name: string; quiet?: boolean; on?: boolean }
 export type Proposal = { id: string; track: string; from: number; to: number; name: string }
 
 export type TimelineProps = {
@@ -32,20 +34,26 @@ export type TimelineProps = {
   onJoin?: (join: Join) => void
   onZoom?: (pixelsPerFrame: number) => void
   onDropMedia?: (id: string, frame: number, track: string) => void
+  onOpen?: (id: string) => void
+  bands?: readonly (readonly Band[])[]
+  onBand?: (id: string) => void
+  menuFor?: (id: string) => readonly MenuItem[]
   snapping?: boolean
   compact?: boolean
 }
 
 export const mediaDrag = "application/x-video-media"
 
-const rulerHeight = 28
+const timeHeight = 28
+const bandHeight = 24
 const gap = 2
 const heights = { picture: 64, voice: 48, music: 48, words: 28 } as const
 const snapPixels = 8
 
 export function Timeline(props: TimelineProps) {
-  const { revision, tracks, clips, rate, length, playhead, pixelsPerFrame, selected = [], joins = [], proposals = [], onSeek, onSelect, onChange, onDelete, onTrack, onJoin, onZoom, onDropMedia, snapping = true, compact } = props
+  const { revision, tracks, clips, rate, length, playhead, pixelsPerFrame, selected = [], joins = [], proposals = [], onSeek, onSelect, onChange, onDelete, onTrack, onJoin, onZoom, onDropMedia, onOpen, bands = [], onBand, menuFor, snapping = true, compact } = props
   const headerWidth = compact ? 44 : 168
+  const rulerHeight = timeHeight + bands.length * bandHeight
   const scroller = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ left: 0, width: 1200 })
   const [drag, setDrag] = useState<Drag>(resting)
@@ -64,7 +72,7 @@ export function Timeline(props: TimelineProps) {
       top += height + gap
       return row
     })
-  }, [tracks])
+  }, [tracks, rulerHeight])
 
   const send = useCallback(
     (event: DragEvent) => {
@@ -267,10 +275,19 @@ export function Timeline(props: TimelineProps) {
           ))}
         </div>
         <div className="cr-lanes" style={{ left: headerWidth, width }}>
-          <div className="cr-ruler-row" role="slider" aria-label="Playhead" aria-valuemin={0} aria-valuemax={length} aria-valuenow={playhead} aria-valuetext={timecode(playhead, rate)} tabIndex={0} onPointerDown={scrub} onPointerMove={scrub} onPointerLeave={() => setHover(null)} onLostPointerCapture={() => (scrubbing.current = false)} onKeyDown={onRulerKey} style={{ height: rulerHeight }}>
+          <div className="cr-ruler-row" role="slider" aria-label="Playhead" aria-valuemin={0} aria-valuemax={length} aria-valuenow={playhead} aria-valuetext={timecode(playhead, rate)} tabIndex={0} onPointerDown={scrub} onPointerMove={scrub} onPointerLeave={() => setHover(null)} onLostPointerCapture={() => (scrubbing.current = false)} onKeyDown={onRulerKey} style={{ height: timeHeight }}>
             {hover !== null && <span className="cr-hover-time small" aria-hidden style={{ transform: `translateX(${hover * pixelsPerFrame}px) translateX(-50%)` }}>{timecode(hover, rate)}</span>}
             <Ruler rate={rate} pixelsPerFrame={pixelsPerFrame} from={from} to={to} />
           </div>
+          {bands.map((row, i) => (
+            <div key={i} className="cr-bands small" style={{ top: timeHeight + i * bandHeight, height: bandHeight }}>
+              {row.map((band) => (
+                <button key={band.id} type="button" className="cr-band" aria-pressed={!!band.on} title={band.name} style={{ left: band.from * pixelsPerFrame, width: (band.to - band.from) * pixelsPerFrame }} onClick={() => onBand?.(band.id)} onDoubleClick={() => onOpen?.(band.id)}>
+                  <span>{band.name}</span>
+                </button>
+              ))}
+            </div>
+          ))}
           {rows.map(({ track, top, height }) => <div key={track.id} className="cr-lane" data-locked={track.locked || undefined} style={{ top, height }} onPointerDown={() => onSelect?.([])} />)}
           {visible(clips, from, to).map((clip) => {
             const lifted = preview?.id === clip.id
@@ -278,9 +295,9 @@ export function Timeline(props: TimelineProps) {
             const row = rowOf(shown.track)
             if (!row) return null
             const left = shown.start * pixelsPerFrame
-            return (
+            const items = menuFor?.(clip.id) ?? []
+            const face = (
               <Clip
-                key={clip.id}
                 {...shown}
                 kind={row.track.kind}
                 height={row.height}
@@ -291,13 +308,18 @@ export function Timeline(props: TimelineProps) {
                 window={[view.left - left, view.left + view.width - left]}
                 onGrip={grip(clip)}
                 onKeyDown={onClipKey(clip)}
-                style={{ position: "absolute", left, top: row.top }}
+                style={{ width: "100%" }}
               />
+            )
+            return (
+              <div key={clip.id} className="cr-clip-place" style={{ left, top: row.top, width: Math.max(2, shown.length * pixelsPerFrame) }} data-lifted={lifted || undefined} onDoubleClick={() => onOpen?.(clip.id)}>
+                {items.length ? <Menu on="right-click" items={items}><div>{face}</div></Menu> : face}
+              </div>
             )
           })}
           {joins.map((join) => {
             const row = rowOf(join.track)
-            return row && <button key={`${join.track}-${join.at}`} type="button" className="cr-join" aria-label={join.name} title={join.name} style={{ left: join.at * pixelsPerFrame, top: row.top + row.height / 2 + 9 }} onClick={() => onJoin?.(join)}><Blend aria-hidden /></button>
+            return row && <button key={`${join.track}-${join.at}`} type="button" className="cr-join" aria-label={join.name} aria-pressed={join.on} data-quiet={join.quiet || undefined} title={join.name} style={{ left: join.at * pixelsPerFrame, top: row.top + row.height / 2 + 9 }} onClick={() => onJoin?.(join)}><Blend aria-hidden /></button>
           })}
           {proposals.map((proposal) => {
             const row = rowOf(proposal.track)

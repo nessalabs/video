@@ -39,7 +39,7 @@ function Foundations() {
       <h2 className="title" id="foundations">Foundations</h2>
       <article className="gl-entry" id="colour">
         <header><h3 className="heading">Colour</h3></header>
-        <p className="body gl-note">The interface is grey so the footage is the only colour. Clips are tinted by what they hold, and red is only ever the playhead.</p>
+        <p className="body gl-note">The interface is grey so the footage is the only colour. Clips are tinted by what they hold, and red is only the playhead or a recording.</p>
         {pairs.map((names, i) => (
           <div key={i} className="gl-colours">
             {names.map((name) => {
@@ -61,7 +61,7 @@ function Foundations() {
   )
 }
 
-export function Gallery({ dark, onDark, onEditor }: { dark: boolean; onDark: (dark: boolean) => void; onEditor: () => void }) {
+export function Gallery({ dark, onDark, onEditor, onBench }: { dark: boolean; onDark: (dark: boolean) => void; onEditor: () => void; onBench: () => void }) {
   const [find, setFind] = useState("")
   const wanted = find.trim().toLowerCase()
   const groups = catalogue.map((group) => ({ ...group, items: group.items.filter((item) => item.name.toLowerCase().includes(wanted)) })).filter((group) => group.items.length)
@@ -70,12 +70,12 @@ export function Gallery({ dark, onDark, onEditor }: { dark: boolean; onDark: (da
     <div className="cr-root gl">
       <nav aria-label="Components">
         <div className="gl-nav-top">
-          <Button look="bare" icon={<ArrowLeft aria-hidden />} onClick={onEditor}>Editor</Button>
+          <Button look="bare" icon={<ArrowLeft aria-hidden />} onClick={onEditor}>Studio</Button>
           <IconButton name={dark ? "Light theme" : "Dark theme"} onClick={() => onDark(!dark)}>{dark ? <Sun aria-hidden /> : <Moon aria-hidden />}</IconButton>
         </div>
         <TextField label="Find a component" type="search" placeholder="Find" value={find} onChange={(event) => setFind(event.target.value)} />
         <div className="gl-links">
-          {!wanted && <div><button type="button" className="label" onClick={() => go("foundations")}>Foundations</button></div>}
+          {!wanted && <div><button type="button" className="label" onClick={() => go("foundations")}>Foundations</button><button type="button" className="label" onClick={onBench}>Timeline test page</button></div>}
           {groups.map((group) => (
             <div key={group.name}>
               <h2 className="small">{group.name}</h2>
