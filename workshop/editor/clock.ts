@@ -9,7 +9,8 @@ export function usePlayback(length: number, perSecond: number, start = 0) {
   useEffect(() => {
     if (!playing) return
     let last = performance.now()
-    let exact = at.current >= length ? 0 : at.current
+    if (at.current >= length) at.current = 0
+    let exact = at.current
     let next = requestAnimationFrame(function tick(now) {
       if (Math.abs(at.current - exact) > 1.5) exact = at.current
       exact += ((now - last) / 1000) * perSecond

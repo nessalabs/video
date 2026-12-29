@@ -277,7 +277,7 @@ export function Editor({ dark, onDark, onComponents }: { dark: boolean; onDark: 
                 return <span className="ed-peek" style={{ backgroundImage: `url("${strip.src}")`, backgroundSize: `${strip.frames * 100}% 100%`, backgroundPosition: `${(cell / (strip.frames - 1)) * 100}% 0` }} />
               }}
             />
-            <Transport frame={frame} length={length} rate={rate} playing={playing} looping={looping} onPlay={setPlaying} onSeek={seek} onLoop={setLooping} />
+            <Transport frame={frame} length={length} rate={rate} playing={playing} looping={looping} onPlay={setPlaying} onSeek={seek} onLoop={setLooping} loopKey="L" />
           </div>
         </main>
         {showRight && !narrow && <Divider label="Details width" direction="across" grows={-1} size={sizes.right} min={280} max={440} normal={304} onSize={(right) => setSizes((now) => ({ ...now, right }))} />}

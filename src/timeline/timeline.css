@@ -2,7 +2,7 @@
 .cr-timeline-inner { position: relative; min-height: 100%; }
 .cr-track-headers { position: sticky; left: 0; z-index: 4; background: var(--ground); display: flex; flex-direction: column; gap: 0; height: 100%; }
 .cr-track-headers > div:first-child { flex: none; }
-.cr-track-header { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; margin-bottom: 2px; flex: none; min-width: 0; }
+.cr-track-header { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2) 0 var(--space-4); margin-bottom: var(--space-1); flex: none; min-width: 0; }
 .cr-track-header > svg { color: var(--ink-quiet); }
 .cr-track-header .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr-track-header .cr-icon-button { width: 24px; height: 24px; margin-left: -6px; }
@@ -20,7 +20,7 @@
 .cr-clip-place { position: absolute; }
 .cr-clip-place[data-lifted] { z-index: 3; opacity: 0.92; }
 .cr-bands { position: absolute; inset-inline: 0; background: var(--ground); }
-.cr-band { position: absolute; inset-block: 0 2px; padding: 0 2px 0 0; border: 0; background: none; color: var(--ink-quiet); font: inherit; font-family: var(--font-sans); text-align: left; overflow: hidden; }
+.cr-band { position: absolute; inset-block: 0 2px; padding: 0 var(--space-1) 0 0; border: 0; background: none; color: var(--ink-quiet); font: inherit; font-family: var(--font-sans); text-align: left; overflow: hidden; }
 .cr-band span { display: block; height: 100%; padding: 0 6px; line-height: 21px; background: var(--field); border-radius: var(--radius-clip); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cr-band[aria-pressed="true"] span { background: var(--ink); color: var(--on-ink); }
 .cr-band:focus-visible { outline-offset: -2px; }
@@ -32,7 +32,7 @@
 .cr-clip[data-kind="voice"] .cr-clip-face { background: var(--voice); color: var(--on-voice); }
 .cr-clip[data-kind="music"] .cr-clip-face { background: var(--music); color: var(--on-music); }
 .cr-clip[data-kind="words"] .cr-clip-face { background: var(--words); color: var(--on-words); }
-.cr-clip-name { position: relative; z-index: 1; display: flex; gap: 6px; height: 18px; line-height: 18px; font-size: 12px; white-space: nowrap; }
+.cr-clip-name { position: relative; z-index: 1; display: flex; gap: 6px; height: 18px; line-height: 18px; font-size: var(--size-small); white-space: nowrap; }
 .cr-clip-name > span:first-child { padding-left: 6px; overflow: hidden; text-overflow: ellipsis; }
 .cr-clip-note { padding-right: 6px; font-variant-numeric: tabular-nums; }
 .cr-clip[data-kind="words"] .cr-clip-name { height: 100%; align-items: center; }
@@ -52,7 +52,7 @@
 .cr-clip[data-selected] .cr-grip[data-side="start"]::after { left: 3px; }
 .cr-clip[data-selected] .cr-grip[data-side="end"]::before { right: 1px; border-radius: 0 var(--radius-clip) var(--radius-clip) 0; }
 .cr-clip[data-selected] .cr-grip[data-side="end"]::after { right: 4px; }
-.cr-clip[data-selected] .cr-clip-name > span:first-child { padding-left: 12px; }
+.cr-clip[data-selected] .cr-clip-name > span:first-child { padding-left: var(--space-4); }
 .cr-timeline[data-dragging="start"], .cr-timeline[data-dragging="end"] { cursor: ew-resize; }
 .cr-timeline[data-dragging="body"] { cursor: grabbing; }
 
@@ -78,7 +78,7 @@
 .cr-landing { position: absolute; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); z-index: 4; pointer-events: none; }
 .cr-track-header[data-compact] { padding: 0; justify-content: center; }
 .cr-track-header[data-compact] .cr-icon-button { margin: 0; }
-.cr-zoom { display: flex; align-items: center; gap: 4px; width: 220px; }
+.cr-zoom { display: flex; align-items: center; gap: var(--space-2); width: 220px; }
 .cr-keyframes { position: relative; width: 100%; background: var(--lane); border-radius: var(--radius-clip); }
 .cr-root .cr-keyframes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cr-keyframes polyline { fill: none; stroke: var(--ink-quiet); stroke-width: 1.5; vector-effect: non-scaling-stroke; }

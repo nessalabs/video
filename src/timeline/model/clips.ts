@@ -83,8 +83,8 @@ export function snap(value: number, targets: readonly number[], reach: number): 
   return best
 }
 
-export function visible<C extends ClipSpan>(clips: readonly C[], from: number, to: number): C[] {
-  return clips.filter((clip) => end(clip) >= from && clip.start <= to)
+export function visible<C extends ClipSpan>(clips: readonly C[], from: number, to: number, held?: string): C[] {
+  return clips.filter((clip) => clip.id === held || (end(clip) >= from && clip.start <= to))
 }
 
 export function packedOrder(shape: Shape, clip: ClipSpan): string[] {

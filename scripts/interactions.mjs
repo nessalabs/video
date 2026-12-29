@@ -356,6 +356,55 @@ check("a track mutes and locks", async (page) => {
   assert.equal(await clip(page, "Slow walk").getAttribute("data-muted"), "true")
 })
 
+check("a finished film plays again from the start", async (page) => {
+  await button(page, "Loop").click()
+  await page.keyboard.press("End")
+  const end = await playhead(page)
+  await button(page, "Play").click()
+  await until("it starts again", async () => (await playhead(page)) > 0 && (await playhead(page)) < end / 2)
+  await button(page, "Pause").click()
+})
+
+check("a dragged clip stays under the pointer while the timeline scrolls", async (page) => {
+  for (let i = 0; i < 4; i++) await button(page, "Zoom in").click()
+  const lane = await centre(page.locator(".cr-timeline"))
+  const one = page.locator(".cr-timeline .cr-clip[data-kind=picture]").first()
+  const at = await centre(one)
+  await page.mouse.move(Math.min(at.cx, lane.x + 300), at.cy)
+  await page.mouse.down()
+  await page.mouse.move(lane.x + lane.width - 60, at.cy, { steps: 6 })
+  const scrolled = () => page.locator(".cr-timeline").evaluate((node) => node.scrollLeft)
+  for (let i = 0; i < 260 && (await scrolled()) < at.width + 60; i++) await page.mouse.move(lane.x + lane.width - 4 - (i % 2), at.cy)
+  assert((await scrolled()) >= at.width + 60, "its first place is out of view")
+  await page.waitForTimeout(100)
+  assert.equal(await page.locator(".cr-clip[data-lifted]").count(), 1)
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+})
+
+check("a keyframe drags, steps with the arrows, and stops at its neighbours", async (page) => {
+  await page.evaluate(() => (location.hash = "#components"))
+  const points = page.locator("#keyframes .cr-keyframe")
+  await page.locator("#keyframes").scrollIntoViewIfNeeded()
+  const frames = () => points.evaluateAll((all) => all.map((one) => Number(/frame (\d+)/.exec(one.getAttribute("aria-label"))[1])))
+  const at = await centre(points.nth(1))
+  await drag(page, { x: at.cx, y: at.cy }, { x: 2000 })
+  assert.deepEqual(await frames(), [20, 149, 150, 180])
+  await drag(page, { x: (await centre(points.nth(1))).cx, y: at.cy }, { x: -2000 })
+  assert.deepEqual(await frames(), [20, 21, 150, 180])
+  await points.nth(1).press("ArrowRight")
+  await points.nth(1).press("ArrowDown")
+  assert.match(await points.nth(1).getAttribute("aria-label"), /99% at frame 22/)
+})
+
+check("the export dialog's close button names itself", async (page) => {
+  await button(page, "Export").first().click()
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).hover()
+  await page.locator(".cr-tooltip").filter({ hasText: "Close" }).waitFor()
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click()
+  await page.getByRole("dialog").waitFor({ state: "detached" })
+})
+
 check("the components page opens and shows code", async (page) => {
   await button(page, "Components").click()
   await page.locator("#slider").scrollIntoViewIfNeeded()
@@ -386,10 +435,11 @@ const looks = async (page) => page.locator((await page.locator(".cr-focus canvas
 const differ = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length
 const settled = async (page) => {
   let last = await looks(page)
-  for (let i = 0; i < 20; i++) {
-    await page.waitForTimeout(120)
+  let still = 0
+  for (let i = 0; i < 60 && still < 5; i++) {
+    await page.waitForTimeout(100)
     const next = await looks(page)
-    if (differ(last, next) < 0.01 && next.some((value, k) => k % 4 !== 3 && value > 12)) return next
+    still = differ(last, next) < 0.01 && next.some((value, k) => k % 4 !== 3 && value > 12) ? still + 1 : 0
     last = next
   }
   return last

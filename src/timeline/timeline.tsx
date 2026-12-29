@@ -289,7 +289,7 @@ export function Timeline(props: TimelineProps) {
             </div>
           ))}
           {rows.map(({ track, top, height }) => <div key={track.id} className="cr-lane" data-locked={track.locked || undefined} style={{ top, height }} onPointerDown={() => onSelect?.([])} />)}
-          {visible(clips, from, to).map((clip) => {
+          {visible(clips, from, to, preview?.id).map((clip) => {
             const lifted = preview?.id === clip.id
             const shown = lifted ? { ...clip, ...preview } : clip
             const row = rowOf(shown.track)

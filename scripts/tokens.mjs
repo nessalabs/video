@@ -8,14 +8,15 @@ const themed = (theme) => [...tokens.color.tokens, ...tokens.shadow.tokens].map(
 const fixed = ["spacing", "radius", "motion"].flatMap((family) => tokens[family].tokens.map(({ name, value }) => [name, value]))
 const families = Object.entries(tokens.type.families).map(([key, stack]) => [`font-${key}`, stack])
 const faces = tokens.type.fonts.map((font) => `@font-face {\n  font-family: "${font.family}";\n  src: url("../${font.file}") format("woff2");\n  font-weight: ${font.weight};\n  font-display: swap;\n}`)
-const styles = tokens.type.groups.flatMap((group) => group.styles.map((style) => `.${style.name} {\n  font-family: var(--font-${group.family});\n  font-size: ${style.fontSize};\n  line-height: ${style.lineHeight};\n  font-weight: ${style.fontWeight};\n  letter-spacing: ${style.letterSpacing ?? "0"};\n}`))
+const sizes = tokens.type.groups.flatMap((group) => group.styles.flatMap((style) => [[`size-${style.name}`, style.fontSize], [`line-${style.name}`, style.lineHeight], [`weight-${style.name}`, `${style.fontWeight}`]]))
+const styles = tokens.type.groups.flatMap((group) => group.styles.map((style) => `.${style.name} {\n  font-family: var(--font-${group.family});\n  font-size: var(--size-${style.name});\n  line-height: var(--line-${style.name});\n  font-weight: var(--weight-${style.name});\n  letter-spacing: ${style.letterSpacing ?? "0"};\n}`))
 
 export const css = (fontRoot = "../") => [
   "/* Video — generated from tokens.json */",
   ...faces.map((face) => face.replace('url("../', `url("${fontRoot}`)),
   ...themes.map((theme, i) => `${i ? "" : ":root, "}[data-theme="${theme}"] {\n  color-scheme: ${theme};\n${lines(themed(theme))}\n}`),
   `@media (prefers-color-scheme: light) {\n:root:not([data-theme]) {\n  color-scheme: light;\n${lines(themed("light"))}\n}\n}`,
-  `:root {\n${lines([...fixed, ...families])}\n}`,
+  `:root {\n${lines([...fixed, ...families, ...sizes])}\n}`,
   ...styles,
 ].join("\n\n") + "\n"
 

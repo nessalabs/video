@@ -116,60 +116,81 @@
   --motion-float: 160ms;
   --motion-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: "Geist Variable", "Geist", system-ui, sans-serif;
+  --size-title: 20px;
+  --line-title: 28px;
+  --weight-title: 600;
+  --size-heading: 14px;
+  --line-heading: 20px;
+  --weight-heading: 600;
+  --size-body: 13px;
+  --line-body: 20px;
+  --weight-body: 400;
+  --size-label: 13px;
+  --line-label: 20px;
+  --weight-label: 500;
+  --size-small: 12px;
+  --line-small: 16px;
+  --weight-small: 400;
+  --size-time: 13px;
+  --line-time: 20px;
+  --weight-time: 500;
+  --size-time-large: 24px;
+  --line-time-large: 32px;
+  --weight-time-large: 500;
 }
 
 .title {
   font-family: var(--font-sans);
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
+  font-size: var(--size-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-title);
   letter-spacing: -0.01em;
 }
 
 .heading {
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
+  font-size: var(--size-heading);
+  line-height: var(--line-heading);
+  font-weight: var(--weight-heading);
   letter-spacing: 0;
 }
 
 .body {
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 400;
+  font-size: var(--size-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-body);
   letter-spacing: 0;
 }
 
 .label {
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
+  font-size: var(--size-label);
+  line-height: var(--line-label);
+  font-weight: var(--weight-label);
   letter-spacing: 0;
 }
 
 .small {
   font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 400;
+  font-size: var(--size-small);
+  line-height: var(--line-small);
+  font-weight: var(--weight-small);
   letter-spacing: 0;
 }
 
 .time {
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
+  font-size: var(--size-time);
+  line-height: var(--line-time);
+  font-weight: var(--weight-time);
   letter-spacing: 0;
 }
 
 .time-large {
   font-family: var(--font-sans);
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 500;
+  font-size: var(--size-time-large);
+  line-height: var(--line-time-large);
+  font-weight: var(--weight-time-large);
   letter-spacing: -0.01em;
 }
