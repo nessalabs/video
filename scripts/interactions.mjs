@@ -729,10 +729,13 @@ const run = async ({ name, run, size, at }, i) => {
   }
 }
 const queue = checks.filter(({ name }) => wanted.some((words) => name.toLowerCase().includes(words))).map((one, i) => [one, i])
+assert(queue.length, "no check has that name")
 let failed = 0
-await Promise.all(Array.from({ length: 4 }, async () => {
-  for (let next = queue.shift(); next; next = queue.shift()) if (!(await run(...next))) failed += 1
+const together = (list, pages) => Promise.all(Array.from({ length: pages }, async () => {
+  for (let next = list.shift(); next; next = list.shift()) if (!(await run(...next))) failed += 1
 }))
+await together(queue.filter(([{ at }]) => at === "#bench"), 4)
+await together(queue.filter(([{ at }]) => at !== "#bench"), 1)
 await browser.close()
 server.close()
 if (failed) process.exitCode = 1
