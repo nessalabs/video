@@ -29,7 +29,7 @@ export type ClipProps = ClipSpan &
 const nameRoom = 18
 
 export function Clip(props: ClipProps) {
-  const { kind, name, height, pixelsPerFrame, length, sourceStart, sourceLength, selected, lifted, muted, strip, peaks, gain, state = "ready", progress = 0, onGrip, style, tabIndex = 0 } = props
+  const { kind, name, height, pixelsPerFrame, length, sourceStart, sourceLength, selected, lifted, muted, strip, peaks, gain, state = "ready", progress, onGrip, style, tabIndex = 0 } = props
   const width = Math.max(2, length * pixelsPerFrame)
   const [from, to] = props.window ?? [0, width]
   const face = height - nameRoom
@@ -37,7 +37,8 @@ export function Clip(props: ClipProps) {
     event.stopPropagation()
     onGrip?.(grip, event)
   }
-  const said = state === "making" ? `${name}, making, ${Math.round(progress * 100)}%` : state === "missing" ? `${name}, file missing` : name
+  const percent = progress === undefined ? "" : `, ${Math.round(progress * 100)}%`
+  const said = state === "making" ? `${name}, making${percent}` : state === "missing" ? `${name}, file missing` : name
   return (
     <div
       className={clsx("cr-clip")}
@@ -56,11 +57,11 @@ export function Clip(props: ClipProps) {
       onFocus={props.onFocus}
     >
       <div className="cr-clip-face">
-        {state === "making" && <span className="cr-clip-progress" style={{ transform: `scaleX(${progress})` }} />}
+        {state === "making" && progress !== undefined && <span className="cr-clip-progress" style={{ transform: `scaleX(${progress})` }} />}
         {width > 28 && (
           <span className="cr-clip-name small" style={{ paddingLeft: Math.max(0, from) }}>
             <span>{name}</span>
-            {state === "making" && <span className="cr-clip-note">{Math.round(progress * 100)}%</span>}
+            {state === "making" && <span className="cr-clip-note">{progress === undefined ? "Making" : `${Math.round(progress * 100)}%`}</span>}
             {state === "missing" && <span className="cr-clip-note">File missing</span>}
           </span>
         )}

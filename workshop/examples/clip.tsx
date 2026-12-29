@@ -14,7 +14,7 @@ export default () => {
       <Clip {...at} {...pick("narration")} kind="voice" name="Narration" height={48} length={192} sourceLength={narration!.length} peaks={narration!.peaks} />
       <Clip {...at} {...pick("score")} kind="music" name="Slow walk" height={48} length={192} sourceLength={score!.length} peaks={score!.peaks} />
       <Clip {...at} {...pick("title")} kind="words" name="Two days in the dunes" height={28} length={192} sourceLength={null} />
-      <Clip {...at} {...pick("making")} kind="picture" name="Wind on a ridge" height={64} length={192} sourceLength={null} state="making" progress={0.42} />
+      <Clip {...at} {...pick("making")} kind="picture" name="Wind on a ridge" height={64} length={192} sourceLength={null} state="making" />
       <Clip {...at} {...pick("missing")} kind="picture" name="Drone pass" height={64} length={192} sourceLength={null} state="missing" />
     </>
   )

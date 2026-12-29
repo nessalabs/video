@@ -74,7 +74,7 @@ export function MakePanel({ takes, onAdd }: { takes: ReturnType<typeof useTakes>
             name={take.prompt}
             detail={take.kind === "voice" ? `${take.model}, ${Math.round(speech.length / second)} s` : `${take.model}, ${take.length} s`}
             state={take.state}
-            progress={take.progress}
+            elapsed={`0:${String(Math.floor(take.progress * 10)).padStart(2, "0")}`}
             problem="The model stopped early."
             poster={take.kind === "shot" ? take.from.poster : undefined}
             peaks={take.from.peaks}
