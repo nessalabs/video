@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: How a drafted shot becomes a finished video, and when that video is old.
 parent: video
-sourceRevision: "27106e57e9de96d0d5b43dc68f980e350afbf6e2"
+sourceRevision: "4ad576f6131098ee32ae2625cddcc65ad2258d45"
 sources:
   - src/studio/model/shot-life.ts
   - src/studio/model/shot-life.test.ts
