@@ -1,0 +1,53 @@
+{
+  "name": "@nessalabs/video-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "tokens": "node scripts/tokens.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "contrast": "node scripts/contrast.mjs",
+    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "workshop": "node scripts/workshop.mjs",
+    "interactions": "node scripts/workshop.mjs --build && node scripts/interactions.mjs",
+    "check": "pnpm tokens --check && pnpm typecheck && pnpm test && pnpm contrast && pnpm build"
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "lucide-react": "0.468.0",
+    "radix-ui": "1.4.3"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "5.2.8",
+    "@types/node": "^26.6.12",
+    "@types/react": "19.1.9",
+    "@types/react-dom": "19.1.7",
+    "esbuild": "^0.28.2",
+    "playwright": "1.63.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

@@ -1,0 +1,6 @@
+@import "../src/styles.css";
+@import "./editor/editor.css";
+@import "./gallery/gallery.css";
+
+html, body, #app { height: 100%; }
+body { margin: 0; background: var(--window); color: var(--ink); }
