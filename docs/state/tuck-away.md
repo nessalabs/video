@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: When the box at the bottom of a page gets out of the way, and when it may not.
 parent: video
-sourceRevision: "PENDING"
+sourceRevision: "5f2ccb0f92121e97141e202de07fd844e32b3ae9"
 sources:
   - src/studio/model/tuck.ts
   - src/studio/model/tuck.test.ts

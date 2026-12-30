@@ -5,7 +5,7 @@ kind: system
 status: mixed
 summary: The editor's interface and the library it is made of.
 parent: null
-sourceRevision: "a6f64dd96e814b0a671f5dcce798f85ab0f7eca0"
+sourceRevision: "5f2ccb0f92121e97141e202de07fd844e32b3ae9"
 sources:
   - src/index.ts
   - workshop/studio/studio.tsx
