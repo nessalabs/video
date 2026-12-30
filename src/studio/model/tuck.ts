@@ -1,4 +1,4 @@
-export type Tuck = { tucked: boolean; needed: boolean; focused: boolean; from: number }
+export type Tuck = { tucked: boolean; needed: boolean; focused: boolean; waits: boolean; from: number }
 export type TuckEvent =
   | { type: "scrolled"; top: number }
   | { type: "moved"; top: number }
@@ -9,13 +9,13 @@ export type TuckEvent =
 
 export const travel = 24
 
-export const untucked: Tuck = { tucked: false, needed: false, focused: false, from: 0 }
+export const untucked: Tuck = { tucked: false, needed: false, focused: false, waits: false, from: 0 }
 
 export function step(now: Tuck, event: TuckEvent): Tuck {
   switch (event.type) {
     case "scrolled": {
       const by = event.top - now.from
-      return Math.abs(by) < travel ? now : { ...now, from: event.top, tucked: by > 0 && !now.needed }
+      return Math.abs(by) < travel ? now : { ...now, from: event.top, tucked: !now.needed && (by > 0 || (now.waits && now.tucked)) }
     }
     case "moved":
       return { ...now, from: event.top }

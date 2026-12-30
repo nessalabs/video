@@ -36,3 +36,4 @@ The parts, the timeline rules and the history are implemented. The agents' repli
 - [Tabs and places](tabs-and-places.md)
 - [A box that tucks itself away](tuck-away.md)
 - [Write in lines](write-in-lines.md)
+- [Write on a page](write-on-a-page.md)

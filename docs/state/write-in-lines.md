@@ -12,14 +12,13 @@ sources:
   - src/studio/model/script.ts
   - src/studio/model/script.test.ts
   - src/studio/writing.tsx
-  - workshop/studio/writing.ts
   - workshop/studio/script-place.tsx
 diagramLinks: {}
 ---
 
 # Write in lines
 
-A season's story and what happens in an episode are lists of lines. `step(written, event)` in `lines.ts` is the only thing that changes such a list, and says where the caret goes next.
+What happens in an episode is a list of lines, beside the script. `step(written, event)` in `lines.ts` is the only thing that changes such a list, and says where the caret goes next.
 
 ```mermaid
 stateDiagram-v2
@@ -40,10 +39,8 @@ stateDiagram-v2
 
 ## A script
 
-`readScript(text)` in `script.ts` turns words into scenes, shots and lines, and changes nothing. It reads numbered scenes, shot labels such as 1A, `Name: words`, and screenplay form. `fromScript` in `workshop/studio/writing.ts` then adds them to an episode as one change, with anyone new as a side character.
-
-In the script itself, Enter after a shot starts the next shot, and Enter after a line starts an answer from whoever spoke before. Typing a name and a colon makes the words theirs. Backspace in an empty one removes it. A scene always keeps one shot.
+`readScript(text)` in `script.ts` turns words into scenes, shots and lines, and changes nothing. It reads numbered scenes, shot labels such as 1A, `Name: words`, and screenplay form. [Write on a page](write-on-a-page.md) uses it for words that are pasted, dropped or opened from a file.
 
 ## Verification
 
-`lines.test.ts` visits every list of up to three short lines and requires the search to notice each broken rule. `script.test.ts` writes out every small script and reads it back. `scripts/interactions.mjs` writes a scene and a season with the keyboard in Chromium.
+`lines.test.ts` visits every list of up to three short lines and requires the search to notice each broken rule. `script.test.ts` writes out every small script and reads it back. `scripts/interactions.mjs` writes in one in the workshop.

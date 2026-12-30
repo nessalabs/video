@@ -1,16 +1,17 @@
-import { FileText, Plus, Trash2 } from "lucide-react"
-import { useContext, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react"
-import { Button, IconButton, LineList, walkLines, Writing } from "../../src/index.ts"
+import { Plus } from "lucide-react"
+import { useContext, useEffect, useMemo, useRef, type KeyboardEvent } from "react"
+import { Button, IconButton, walkLines, Writing, type PageHandle } from "../../src/index.ts"
 import { sceneStage } from "../../src/studio/model/shot-life.ts"
 import { AssetRows } from "./asset-places.tsx"
 import { CharacterRows } from "./character-places.tsx"
 import { draftScenes } from "./drafting.ts"
 import { says } from "./finish.tsx"
 import { Around } from "./people.tsx"
-import { editEpisode, worldOf, type Episode, type Season } from "./show.ts"
+import { worldOf, type Episode, type Season } from "./show.ts"
 import { Still } from "./stage-view.tsx"
 import type { useShow } from "./store.ts"
-import { blankEpisode } from "./writing.ts"
+import { WriteDesk } from "./write-desk.tsx"
+import { blankEpisode, seasonBlocks, writeSeason } from "./writing.ts"
 
 const stateOf = (episode: Episode) => (episode.scenes.length ? says[sceneStage(episode.scenes.flatMap(({ shots }) => shots.map(({ life }) => life)))] : "Outline")
 const oneLine = (text: string) => text.replace(/\n/g, " ")
@@ -18,66 +19,66 @@ const oneLine = (text: string) => text.replace(/\n/g, " ")
 function onward(event: KeyboardEvent<HTMLTextAreaElement>) {
   if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
   event.preventDefault()
-  const all = [...event.currentTarget.closest(".st-page")!.querySelectorAll<HTMLTextAreaElement>(".cr-writing")]
-  const next = all[all.indexOf(event.currentTarget) + 1]
-  next?.focus()
-  next?.setSelectionRange(next.value.length, next.value.length)
+  const all = [...event.currentTarget.closest(".st-page")!.querySelectorAll<HTMLElement>(".cr-writing, .cr-page-text")]
+  all[all.indexOf(event.currentTarget) + 1]?.focus()
 }
 
-export function SeasonPlace({ store, season, section }: { store: ReturnType<typeof useShow>; season: Season; section: string }) {
+export function SeasonPlace({ store, season, section, active, asked, onAsked }: { store: ReturnType<typeof useShow>; season: Season; section: string; active: boolean; asked: string | null; onAsked: () => void }) {
   const { show, settle } = store
   const { go } = useContext(Around)
-  const page = useRef<HTMLElement>(null)
+  const page = useRef<PageHandle>(null)
   const added = useRef<string | null>(null)
   const world = useMemo(() => worldOf(show), [show.look, show.parts])
   const edit = (name: string, change: (now: Season) => Season, together?: string) => store.change(name, (all) => ({ ...all, seasons: all.seasons.map((one) => (one.id === season.id ? change(one) : one)) }), together)
   const set = (name: string, change: (now: Season) => Season) => edit(name, change, `${season.id}:${name}`)
-  const inEpisode = (id: string, name: string, change: (now: Episode) => Episode, together: string | null = `${id}:${name}`) => store.change(name, (all) => editEpisode(all, id, change), together ?? undefined)
   const outlined = useMemo(() => new Map(season.episodes.filter(({ scenes, happens }) => !scenes.length && happens[0]).map(({ id, happens }) => [id, draftScenes(show, happens[0]!)[0]!.shots[0]!])), [season.episodes.map(({ id, happens, scenes }) => `${id}${happens[0]}${scenes.length}`).join()])
   const add = () => {
-    const episode = blankEpisode(season.episodes.length + 1)
+    const episode = { ...blankEpisode(season.episodes.length + 1), title: section === "story" ? "" : `Episode ${season.episodes.length + 1}` }
     added.current = episode.id
     edit("new episode", (now) => ({ ...now, episodes: [...now.episodes, episode] }))
     return episode.id
   }
-  useLayoutEffect(() => {
-    const field = added.current && page.current?.querySelector<HTMLTextAreaElement>(`[data-field="title:${CSS.escape(added.current)}"]`)
+  useEffect(() => {
+    const to = asked ?? added.current
+    if (!to || section !== "story") return
     added.current = null
-    if (!field) return
-    field.focus()
-    field.select()
-    field.scrollIntoView({ block: "center" })
-  }, [season.episodes.length])
+    page.current?.reveal(to, true)
+    if (asked) onAsked()
+  }, [asked, season.episodes.length, section])
+  const header = (
+    <header className="st-title">
+      <h1 className="title"><Writing className="title" label="Name of the season" value={season.name} onChange={(event) => set("season name", (now) => ({ ...now, name: oneLine(event.target.value) }))} onKeyDown={onward} onBlur={settle} /></h1>
+      <Writing label="Theme of the season" value={season.theme} placeholder="What it is about" onChange={(event) => set("theme", (now) => ({ ...now, theme: event.target.value }))} onKeyDown={onward} onBlur={settle} />
+    </header>
+  )
+  if (section === "story") return (
+    <WriteDesk
+      active={active}
+      name={season.name}
+      hold={page}
+      header={header}
+      cuts={{
+        texts: season.cuts ?? [],
+        onTexts: (name, change) => edit(name, (now) => ({ ...now, cuts: change(now.cuts ?? []) })),
+        shelf: season.shelf,
+        onReturn: (id) => (edit("put back", (now) => ({ ...now, episodes: [...now.episodes, ...(now.shelf ?? []).filter((one) => one.id === id)], shelf: now.shelf?.filter((one) => one.id !== id) })), (added.current = id)),
+      }}
+      page={{
+        label: "Story",
+        blocks: seasonBlocks(season),
+        headName: "Episode",
+        hints: { head: "Title of the episode", lead: "What has changed by the end", text: "What happens" },
+        onChange: (blocks) => edit("story", (now) => writeSeason(now, blocks), `${season.id}:story`),
+        onSettle: settle,
+        number: (i) => (season.episodes[i] ? <IconButton name={`Open the script of episode ${i + 1}`} onClick={() => go("script", { episode: season.episodes[i]!.id })}>{i + 1}</IconButton> : i + 1),
+      }}
+      foot={() => <Button look="bare" icon={<Plus aria-hidden />} onClick={add}>New episode</Button>}
+    />
+  )
   return (
-    <article className="st-page" data-writes={section === "story" || undefined} ref={page} onKeyDown={walkLines}>
-      <header className="st-title">
-        <h1 className="title"><Writing className="title" label="Name of the season" value={season.name} onChange={(event) => set("season name", (now) => ({ ...now, name: oneLine(event.target.value) }))} onKeyDown={onward} onBlur={settle} /></h1>
-        <Writing label="Theme of the season" value={season.theme} placeholder="What it is about" onChange={(event) => set("theme", (now) => ({ ...now, theme: event.target.value }))} onKeyDown={onward} onBlur={settle} />
-      </header>
-      {section === "story" ? (
-        <>
-          <section>
-            <h2 className="heading">Story</h2>
-            <LineList label="Story" lines={season.story ? season.story.split("\n") : []} add="Add a paragraph" placeholder="How it begins" onChange={(lines, typing) => edit("story", (now) => ({ ...now, story: lines.join("\n") }), typing ? `${season.id}:story` : undefined)} onDone={settle} />
-          </section>
-          {season.episodes.map((one, i) => (
-            <section key={one.id} className="st-outline">
-              <h2 className="heading">
-                <span>{i + 1}</span>
-                <Writing className="heading" label={`Title of episode ${i + 1}`} data-field={`title:${one.id}`} value={one.title} placeholder="Title" onChange={(event) => inEpisode(one.id, "title", (now) => ({ ...now, title: oneLine(event.target.value) }))} onKeyDown={onward} onBlur={settle} />
-                <span className="st-quiet body st-scene-says">{stateOf(one)}</span>
-                <span className="st-acts">
-                  <IconButton name={`Open the script of episode ${i + 1}`} onClick={() => go("script", { episode: one.id })}><FileText aria-hidden /></IconButton>
-                  <IconButton name={`Delete episode ${i + 1}`} disabled={season.episodes.length < 2} onClick={() => edit("delete episode", (now) => ({ ...now, episodes: now.episodes.filter(({ id }) => id !== one.id) }))}><Trash2 aria-hidden /></IconButton>
-                </span>
-              </h2>
-              <Writing label={`Goal of episode ${i + 1}`} value={one.goal} placeholder="What has changed by the end" onChange={(event) => inEpisode(one.id, "goal", (now) => ({ ...now, goal: event.target.value }))} onKeyDown={onward} onBlur={settle} />
-              <LineList label={`What happens in episode ${i + 1}`} numbered lines={one.happens} add="Add what happens" placeholder="The first thing that happens" onChange={(happens, typing) => inEpisode(one.id, "what happens", (now) => ({ ...now, happens }), typing ? `${one.id}:happens` : null)} onDone={settle} />
-            </section>
-          ))}
-          <Button icon={<Plus aria-hidden />} onClick={add}>New episode</Button>
-        </>
-      ) : section === "characters" ? (
+    <article className="st-page" onKeyDown={walkLines}>
+      {header}
+      {section === "characters" ? (
         <CharacterRows show={show} episodes={season.episodes} />
       ) : section === "assets" ? (
         <AssetRows show={show} episodes={season.episodes} />

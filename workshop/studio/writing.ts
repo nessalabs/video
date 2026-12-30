@@ -1,11 +1,12 @@
 import { drafted } from "../../src/studio/model/shot-life.ts"
-import type { ScriptScene } from "../../src/studio/model/script.ts"
+import { toText, type Block } from "../../src/studio/model/page.ts"
+import { blocksOf, scenesOf, storyBlocks, storyOf, type PageScene, type PageShot } from "../../src/studio/model/script-page.ts"
 import type { Camera, Look, Standing } from "../stage/types.ts"
 import { asCharacter, draftScenes, plain } from "./drafting.ts"
 import { characterOf, editEpisode, editScene, editShot, firstName, inScene, newId, repicture, second, type Episode, type Scene, type Season, type Shot, type Show } from "./show.ts"
 import { talking } from "./sound.ts"
 
-export const newSceneName = "New scene"
+const newSceneName = "New scene"
 const still = (camera: Partial<Camera>): Camera => ({ angle: 16, tilt: 5, distance: 4.8, zoom: 34, on: null, move: "still", ...camera })
 const close = (who: string, turned: boolean) => still({ angle: turned ? 20 : -20, tilt: 1, distance: 1.7, zoom: 52, on: who })
 const lengthFor = (text: string) => Math.max(2 * second, talking(text) + second)
@@ -17,7 +18,7 @@ const withPerson = (people: readonly Standing[], who: string): readonly Standing
   return [...people, { who, x, z: 0.4, turn: x > 0 ? -40 : 40, pose: "stand", mood: "calm", facing: people[0]?.who ?? null }]
 }
 
-export const blankShot = (like: Shot | undefined): Shot => ({
+const blankShot = (like: Shot | undefined): Shot => ({
   id: newId("shot"),
   what: "",
   length: 3 * second,
@@ -28,27 +29,14 @@ export const blankShot = (like: Shot | undefined): Shot => ({
 })
 
 const closeName = (show: Show, who: string) => `${firstName(characterOf(show, who)!)}, close`
-export const namedForLine = (show: Show, shot: Shot) => !shot.what || (!!shot.line && shot.what === closeName(show, shot.line.who))
+const namedForLine = (show: Show, shot: Shot) => !shot.what || (!!shot.line && shot.what === closeName(show, shot.line.who))
 
-export function say(show: Show, shot: string, who: string, text?: string): Show {
-  if (!characterOf(show, who)) return show
-  return editShot(show, shot, (now) => {
-    const own = namedForLine(show, now)
-    const words = text ?? now.line?.text ?? ""
-    const at = now.picture.people.findIndex((one) => one.who === who)
-    const people = withPerson(now.picture.people, who)
-    const spoken = repicture(now, (picture) => ({ ...picture, people, camera: own ? close(who, (at < 0 ? people.length - 1 : at) % 2 === 1) : picture.camera }))
-    return { ...spoken, what: own ? closeName(show, who) : now.what, length: own ? lengthFor(words) : now.length, line: { who, text: words, at: now.line?.at ?? 10 } }
-  })
+function speaking(show: Show, now: Shot, who: string, text: string, own: boolean): Shot {
+  const at = now.picture.people.findIndex((one) => one.who === who)
+  const people = withPerson(now.picture.people, who)
+  const spoken = repicture(now, (picture) => ({ ...picture, people, camera: own ? close(who, (at < 0 ? people.length - 1 : at) % 2 === 1) : picture.camera }))
+  return { ...spoken, length: own ? lengthFor(text) : Math.max(now.length, lengthFor(text)), line: { who, text, at: now.line?.at ?? 10 } }
 }
-
-export const hush = (show: Show, shot: string) => editShot(show, shot, (now) => ({ ...repicture(now, (picture) => picture), line: null, what: namedForLine(show, now) ? "" : now.what }))
-
-export const addShot = (show: Show, scene: string, after: string | null, shot: Shot) => editScene(show, scene, (now) => {
-  const at = after ? now.shots.findIndex(({ id }) => id === after) + 1 : now.shots.length
-  return { ...now, shots: [...now.shots.slice(0, at), shot, ...now.shots.slice(at)] }
-})
-export const removeShot = (show: Show, scene: string, shot: string) => editScene(show, scene, (now) => (now.shots.length < 2 ? { ...now, shots: now.shots.map((one) => (one.id === shot ? { ...blankShot(one), id: one.id } : one)) } : { ...now, shots: now.shots.filter(({ id }) => id !== shot) }))
 
 const tensionOf = (episode: Episode) => episode.scenes.map((_, i) => episode.tension[i] ?? 0.5)
 export const putScenes = (show: Show, episode: string, after: string | null, scenes: readonly Scene[]) => editEpisode(show, episode, (now) => {
@@ -56,7 +44,7 @@ export const putScenes = (show: Show, episode: string, after: string | null, sce
   const tension = tensionOf(now)
   return { ...now, scenes: [...now.scenes.slice(0, at), ...scenes, ...now.scenes.slice(at)], tension: [...tension.slice(0, at), ...scenes.map(() => 0.5), ...tension.slice(at)] }
 })
-export const removeScene = (show: Show, episode: string, scene: string) => editEpisode(show, episode, (now) => ({ ...now, scenes: now.scenes.filter(({ id }) => id !== scene), tension: tensionOf(now).filter((_, i) => now.scenes[i]!.id !== scene) }))
+const removeScene = (show: Show, episode: string, scene: string) => editEpisode(show, episode, (now) => ({ ...now, scenes: now.scenes.filter(({ id }) => id !== scene), tension: tensionOf(now).filter((_, i) => now.scenes[i]!.id !== scene) }))
 
 export function blankScene(episode: Episode, after: string | null): Scene {
   const before = after ? episode.scenes.find(({ id }) => id === after) : episode.scenes[episode.scenes.length - 1]
@@ -67,14 +55,6 @@ export function blankScene(episode: Episode, after: string | null): Scene {
 
 export const blankEpisode = (number: number): Episode => ({ id: newId("episode"), title: `Episode ${number}`, theme: "", goal: "", happens: [], tension: [], scenes: [], music: [] })
 export const blankSeason = (number: number): Season => ({ id: newId("season"), name: `Season ${number}`, theme: "", story: "", episodes: [blankEpisode(1)] })
-
-export function nextSpeaker(show: Show, scene: Scene, before: string | null): string | null {
-  const at = before ? scene.shots.findIndex(({ id }) => id === before) : scene.shots.length - 1
-  const said = scene.shots.slice(0, at + 1).flatMap(({ line }) => (line ? [line.who] : []))
-  const last = said[said.length - 1]
-  const others = [...new Set([...said.reverse(), ...inScene(scene)])]
-  return others.find((who) => who !== last) ?? last ?? show.characters[0]?.id ?? null
-}
 
 const plainName = (name: string) => name.replace(/^@/, "").trim().toLowerCase()
 export const known = (show: Show, name: string) => {
@@ -92,53 +72,85 @@ function lookFor(name: string): Look {
   return { ...plain, height: 1.6 + (seed % 7) * 0.04, skin: pick(skins, 3), hair: pick(cuts, 11), hairColour: pick(hairs, 5), wear: { ...plain.wear, topColour: pick(tops, 17) } }
 }
 
-export function meet(show: Show, name: string): { show: Show; id: string } {
+export function meet(show: Show, name: string, id = newId("character")): { show: Show; id: string } {
   const found = known(show, name)
   if (found) return { show, id: found }
-  const id = newId("character")
   const called = name.replace(/^@/, "").trim()
   const look = lookFor(called)
   return { id, show: { ...show, look: { ...show.look, [id]: look }, characters: [...show.characters, asCharacter({ kind: "Character", name: called, what: "", look, draws: null, parts: {} }, id)] } }
 }
 
-export const strangers = (show: Show, scenes: readonly ScriptScene[]) => {
-  const names = scenes.flatMap(({ shots }) => shots.flatMap(({ line }) => (line && !known(show, line.who) ? [line.who] : [])))
-  return names.filter((name, i) => names.findIndex((other) => other.split(" ")[0]!.toLowerCase() === name.split(" ")[0]!.toLowerCase()) === i)
+
+const seenOf = (show: Show, shot: Shot): PageShot => ({ id: shot.id, what: namedForLine(show, shot) && (shot.line || !shot.what) ? "" : shot.what, line: shot.line ? { who: shot.line.who, text: shot.line.text } : null })
+const seenScenes = (show: Show, episode: Episode): readonly PageScene[] => episode.scenes.map(({ id, name, what, shots }) => ({ id, name, what, shots: shots.map((shot) => seenOf(show, shot)) }))
+export const scriptBlocks = (show: Show, episode: Episode) => blocksOf(seenScenes(show, episode))
+
+function shotFrom(show: Show, now: Shot, { what, line }: PageShot): Shot {
+  const was = seenOf(show, now)
+  if (was.what === what && was.line?.who === line?.who && was.line?.text === line?.text) return now
+  const own = !what
+  let next = now
+  if (line && (was.line?.who !== line.who || (own && was.what))) next = speaking(show, now, line.who, line.text, own)
+  else if (line && was.line?.text !== line.text) next = { ...repicture(now, (picture) => picture), length: own ? Math.max(now.length, lengthFor(line.text)) : now.length, line: { ...now.line!, text: line.text } }
+  else if (!line && now.line) next = { ...repicture(now, (picture) => picture), line: null }
+  return { ...next, what: what || (line && characterOf(show, line.who) ? closeName(show, line.who) : "") }
 }
 
-export function fromScript(show: Show, episode: string, scenes: readonly ScriptScene[]): { show: Show; first: string | null } {
-  let now = show
-  const made: Scene[] = []
-  for (const one of scenes) {
-    const speakers: string[] = []
-    for (const { line } of one.shots) {
-      if (!line) continue
-      const met = meet(now, line.who)
-      now = met.show
-      if (!speakers.includes(met.id)) speakers.push(met.id)
-    }
-    const words = [one.name, one.what, ...one.shots.map(({ what }) => what)].join(" ").replace(/[.!?]+/g, " ")
-    const [drafted] = draftScenes(now, `${words} `)
-    const named = now.characters.filter((all) => new RegExp(`(^|[^\\p{L}])${firstName(all).toLowerCase()}([^\\p{L}]|$)`, "u").test(words.toLowerCase())).map(({ id }) => id)
-    const cast = [...new Set([...speakers, ...named])].slice(0, 5)
-    const wide = drafted!.shots[0]!
+export const writeScript = (show: Show, episode: string, blocks: readonly Block[]) => editEpisode(show, episode, (now) => {
+  const page = scenesOf(blocks, seenScenes(show, now), () => newId("written"))
+  const shots = new Map(now.scenes.flatMap((scene) => scene.shots.map((shot) => [shot.id, shot] as const)))
+  let like = now.scenes[0]?.shots[0]
+  const scenes = page.map((one): Scene => {
+    const before = now.scenes.find(({ id }) => id === one.id)
+    const empty = { ...blankShot(like), picture: { ...blankShot(like).picture, people: [] } }
+    let last = before?.shots[0] ?? empty
+    const made = one.shots.map((shot) => (last = shotFrom(show, shots.get(shot.id) ?? { ...blankShot(last), id: shot.id }, shot)))
+    const all = made.length ? made : [{ ...blankShot(last), id: before?.shots[0]?.id ?? newId("shot") }]
+    like = all[all.length - 1]
+    if (before && before.name === one.name && before.what === one.what && before.shots.length === all.length && before.shots.every((shot, i) => shot === all[i])) return before
+    return { ...(before ?? { id: one.id, budget: 12 * second, notes: [], effects: [] }), name: one.name, what: one.what, shots: all }
+  })
+  return { ...now, scenes, tension: scenes.map(({ id }) => { const at = now.scenes.findIndex((one) => one.id === id); return at < 0 ? 0.5 : (now.tension[at] ?? 0.5) }) }
+})
+
+export const drawn = (show: Show, episode: string, scenes: ReadonlySet<string>) => {
+  let changed = false
+  const next = editEpisode(show, episode, (now) => ({ ...now, scenes: now.scenes.map((scene) => {
+    if (!scenes.has(scene.id)) return scene
+    const words = [scene.name, scene.what, ...scene.shots.map(({ what }) => what)].join(" ").replace(/[.!?]+/g, " ")
+    const [drafted] = draftScenes(show, `${words || "A room"} `)
+    const named = show.characters.filter((all) => new RegExp(`(^|[^\\p{L}])${firstName(all).toLowerCase()}([^\\p{L}]|$)`, "u").test(words.toLowerCase())).map(({ id }) => id)
+    const cast = [...new Set([...scene.shots.flatMap(({ line }) => (line ? [line.who] : [])), ...named])].slice(0, 5)
+    const wide = drafted!.shots[0]!.picture
     const people = cast.reduce(withPerson, [] as readonly Standing[])
-    const shots = one.shots.map(({ what, line }, i): Shot => {
-      const who = line && known(now, line.who)!
-      const inView = who ?? cast.find((id) => what.toLowerCase().includes(firstName(characterOf(now, id)!).toLowerCase()))
-      const camera = i && inView ? close(inView, cast.indexOf(inView) % 2 === 1) : wide.picture.camera
-      return { ...wide, id: newId("shot"), what, length: line ? lengthFor(line.text) : 3 * second, picture: { ...wide.picture, people, camera }, line: who && line ? { who, text: line.text, at: 10 } : null }
+    const shots = scene.shots.map((shot, i): Shot => {
+      const inView = shot.line?.who ?? cast.find((id) => shot.what.toLowerCase().includes(firstName(characterOf(show, id)!).toLowerCase()))
+      const picture = { ...wide, people, camera: (i || namedForLine(show, shot)) && inView ? close(inView, cast.indexOf(inView) % 2 === 1) : { ...wide.camera, on: null } }
+      if (JSON.stringify(picture) === JSON.stringify(shot.picture)) return shot
+      changed = true
+      return repicture(shot, () => picture)
     })
-    made.push({ ...drafted!, name: one.name, what: one.what, budget: Math.max(12 * second, shots.reduce((sum, { length }) => sum + length, 0)), shots: shots.length ? shots : drafted!.shots.map((shot) => ({ ...shot, picture: { ...shot.picture, people: cast.length ? people : [] , camera: { ...shot.picture.camera, on: cast.length ? shot.picture.camera.on : null } } })).slice(0, cast.length ? 2 : 1) })
-  }
-  return { show: putScenes(now, episode, null, made), first: made[0]?.id ?? null }
+    return { ...scene, shots }
+  }) }))
+  return changed ? next : show
 }
 
-export const counts = (scenes: readonly ScriptScene[]) => ({ scenes: scenes.length, shots: scenes.reduce((sum, { shots }) => sum + shots.length, 0), lines: scenes.reduce((sum, { shots }) => sum + shots.filter(({ line }) => line).length, 0) })
+const partsOf = (season: Season) => ({ lines: season.story ? season.story.split("\n") : [], parts: season.episodes.map(({ id, title, goal, happens }) => ({ id, name: title, what: goal, happens: happens.filter(Boolean) })) })
+export const seasonBlocks = (season: Season) => storyBlocks(partsOf(season))
 
-export const typeLine = (show: Show, shot: string, text: string) => editShot(show, shot, (now) => (now.line ? { ...repicture(now, (picture) => picture), length: namedForLine(show, now) ? Math.max(now.length, lengthFor(text)) : now.length, line: { ...now.line, text } } : now))
+export function writeSeason(season: Season, blocks: readonly Block[]): Season {
+  const shelf = season.shelf ?? []
+  const all = [...season.episodes, ...shelf]
+  const { lines, parts } = storyOf(blocks, { lines: [], parts: partsOf({ ...season, episodes: all }).parts }, () => newId("episode"))
+  const episodes = parts.map(({ id, name, what, happens }, i): Episode => ({ ...(all.find((one) => one.id === id) ?? blankEpisode(i + 1)), id, title: name, goal: what, happens }))
+  const left = all.filter((one) => one.scenes.length > 0 && !episodes.some(({ id }) => id === one.id))
+  return { ...season, story: lines.join("\n"), episodes: episodes.length ? episodes : [blankEpisode(1)], shelf: left }
+}
 
-export function cueIn(text: string, show: Show): { who: string | null; name: string; words: string } | null {
-  const [, name, words] = /^@?(\p{L}[\p{L}'’.-]*(?: \p{L}[\p{L}'’.-]*){0,2}):\s+([\s\S]*)$/u.exec(text) ?? []
-  return name === undefined ? null : { who: known(show, name) ?? null, name, words: words! }
+export function setSceneAside(show: Show, episode: string, scene: string): Show {
+  const now = show.seasons.flatMap(({ episodes }) => episodes).find(({ id }) => id === episode)
+  const one = now?.scenes.find(({ id }) => id === scene)
+  if (!now || !one) return show
+  const text = toText(scriptBlocks(show, { ...now, scenes: [one] }), (id) => firstName(characterOf(show, id)!))
+  return editEpisode(removeScene(show, episode, scene), episode, (all) => ({ ...all, cuts: text ? [text, ...(all.cuts ?? [])] : all.cuts }))
 }

@@ -31,8 +31,9 @@ stateDiagram-v2
 - Time does not tuck a box that has focus. Scrolling does.
 - A scroll within 600 ms of using the box came from the page, so it only moves the place that travel is measured from.
 - Only pressing the icon puts the caret in the box. A box that comes back by itself takes no focus.
+- A box that waits starts tucked, and scrolling up does not bring it. The script's box waits, so nothing comes between the writer and the page.
 - Tucking changes nothing's height, so it can never cause a scroll.
 
 ## Verification
 
-`tuck.test.ts` visits every reachable state breadth-first, checks these rules, and requires the search to notice each of eight broken versions. `scripts/interactions.mjs` scrolls, waits and types in Chromium, and measures that the page keeps its height.
+`tuck.test.ts` visits every reachable state breadth-first, checks these rules, and requires the search to notice each of nine broken versions. `scripts/interactions.mjs` scrolls, waits and types in Chromium, and measures that the page keeps its height.

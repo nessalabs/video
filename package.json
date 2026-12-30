@@ -32,6 +32,12 @@
   "dependencies": {
     "clsx": "2.1.1",
     "lucide-react": "0.468.0",
+    "prosemirror-commands": "1.7.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.26.0",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-transform": "1.14.0",
+    "prosemirror-view": "1.46.0",
     "radix-ui": "1.4.3"
   },
   "devDependencies": {

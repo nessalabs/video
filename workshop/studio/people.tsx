@@ -5,7 +5,7 @@ import type { Kind } from "../../src/studio/model/places.ts"
 import { characterOf, firstName, scenesWith, worldOf, type Show } from "./show.ts"
 
 export type Go = (kind: Kind, to?: { open?: string | null; section?: string | null; episode?: string; season?: string | null; inNewTab?: boolean; scene?: string; shot?: string; edit?: string }) => void
-export const Around = createContext<{ show: Show; go: Go }>({ show: null as never, go: () => {} })
+export const Around = createContext<{ show: Show; go: Go; tools: HTMLElement | null; alone: boolean; onAlone: (alone: boolean) => void; onReading: (part: string | null) => void }>({ show: null as never, go: () => {}, tools: null, alone: false, onAlone: () => {}, onReading: () => {} })
 
 export function Face({ id, size }: { id: string; size?: AvatarProps["size"] }) {
   const { show } = useContext(Around)

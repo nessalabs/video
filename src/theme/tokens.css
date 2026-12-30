@@ -125,6 +125,9 @@
   --size-body: 13px;
   --line-body: 20px;
   --weight-body: 400;
+  --size-writing: 16px;
+  --line-writing: 26px;
+  --weight-writing: 400;
   --size-label: 13px;
   --line-label: 20px;
   --weight-label: 500;
@@ -160,6 +163,14 @@
   font-size: var(--size-body);
   line-height: var(--line-body);
   font-weight: var(--weight-body);
+  letter-spacing: 0;
+}
+
+.writing {
+  font-family: var(--font-sans);
+  font-size: var(--size-writing);
+  line-height: var(--line-writing);
+  font-weight: var(--weight-writing);
   letter-spacing: 0;
 }
 

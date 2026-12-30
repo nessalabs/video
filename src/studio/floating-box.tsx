@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from "
 import { IconButton } from "../controls/button.tsx"
 import { step, untucked } from "./model/tuck.ts"
 
-export type FloatingBoxProps = { name: string; needed?: boolean; idle?: number; icon?: ReactNode; children: ReactNode }
+export type FloatingBoxProps = { name: string; needed?: boolean; waits?: boolean; idle?: number; icon?: ReactNode; children: ReactNode }
 
 const justUsed = 600
 
@@ -12,11 +12,11 @@ function scrollerOf(node: HTMLElement | null): HTMLElement | null {
   return null
 }
 
-export function FloatingBox({ name, needed = false, idle = 12000, icon = <PenLine aria-hidden />, children }: FloatingBoxProps) {
+export function FloatingBox({ name, needed = false, waits = false, idle = 12000, icon = <PenLine aria-hidden />, children }: FloatingBoxProps) {
   const box = useRef<HTMLDivElement>(null)
   const used = useRef(-Infinity)
   const asked = useRef(false)
-  const [now, send] = useReducer(step, needed, (needed) => ({ ...untucked, needed }))
+  const [now, send] = useReducer(step, needed, (needed) => ({ ...untucked, needed, waits, tucked: waits && !needed }))
   const [uses, use] = useReducer((n: number) => n + 1, 0)
   const act = () => {
     used.current = performance.now()
