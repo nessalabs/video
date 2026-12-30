@@ -40,6 +40,7 @@ export type TimelineProps = {
   menuFor?: (id: string) => readonly MenuItem[]
   snapping?: boolean
   compact?: boolean
+  playing?: boolean
 }
 
 export const mediaDrag = "application/x-video-media"
@@ -49,9 +50,18 @@ const bandHeight = 24
 const gap = 2
 const heights = { picture: 64, voice: 48, music: 48, words: 28 } as const
 const snapPixels = 8
+export const timelineTail = 64
+
+export function timelineFit(room: number, length: number, compact = false): number {
+  return (room - (compact ? 44 : 168) - timelineTail) / Math.max(1, length)
+}
+
+export function timelineHeight(tracks: readonly TimelineTrack[], bands = 0): number {
+  return tracks.reduce((total, track) => total + (track.height ?? heights[track.kind]) + gap, timeHeight + bands * bandHeight)
+}
 
 export function Timeline(props: TimelineProps) {
-  const { revision, tracks, clips, rate, length, playhead, pixelsPerFrame, selected = [], joins = [], proposals = [], onSeek, onSelect, onChange, onDelete, onTrack, onJoin, onZoom, onDropMedia, onOpen, bands = [], onBand, menuFor, snapping = true, compact } = props
+  const { revision, tracks, clips, rate, length, playhead, pixelsPerFrame, selected = [], joins = [], proposals = [], onSeek, onSelect, onChange, onDelete, onTrack, onJoin, onZoom, onDropMedia, onOpen, bands = [], onBand, menuFor, snapping = true, compact, playing } = props
   const headerWidth = compact ? 44 : 168
   const rulerHeight = timeHeight + bands.length * bandHeight
   const scroller = useRef<HTMLDivElement>(null)
@@ -116,12 +126,26 @@ export function Timeline(props: TimelineProps) {
     zoomAt.current = null
   }, [pixelsPerFrame])
 
+  const following = useRef(true)
+  useLayoutEffect(() => {
+    following.current = true
+  }, [playing])
+
   useEffect(() => {
     const box = scroller.current
-    if (!box || !onZoom) return
+    if (!box) return
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (!event.ctrlKey && !event.metaKey) {
+        event.stopPropagation()
+        following.current = false
+        if (event.deltaX || event.shiftKey || box.scrollHeight > box.clientHeight) return
+        const before = box.scrollLeft
+        box.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1)
+        if (box.scrollLeft !== before) event.preventDefault()
+        return
+      }
       event.preventDefault()
+      if (!onZoom) return
       const x = event.clientX - box.getBoundingClientRect().left - headerWidth
       zoomAt.current = { frame: (box.scrollLeft + x) / pixelsPerFrame, x }
       onZoom(pixelsPerFrame * Math.exp(-event.deltaY * 0.01))
@@ -142,8 +166,11 @@ export function Timeline(props: TimelineProps) {
   useLayoutEffect(() => {
     if (lastPlayhead.current === playhead) return
     lastPlayhead.current = playhead
-    if (!scrubbing.current) show(playhead * pixelsPerFrame, playhead * pixelsPerFrame)
-  }, [playhead, pixelsPerFrame, show])
+    const at = playhead * pixelsPerFrame
+    const box = scroller.current
+    if (playing && box && at >= box.scrollLeft && at <= box.scrollLeft + box.clientWidth - headerWidth) following.current = true
+    if (!scrubbing.current && (!playing || following.current)) show(at, at)
+  }, [playhead, pixelsPerFrame, show, playing, headerWidth])
   const only = selected.length === 1 ? clips.find((clip) => clip.id === selected[0]) : undefined
   const lastShown = useRef(only?.id)
   useLayoutEffect(() => {
@@ -235,8 +262,8 @@ export function Timeline(props: TimelineProps) {
 
   const from = view.left / pixelsPerFrame
   const to = (view.left + view.width) / pixelsPerFrame
-  const width = Math.max(length * pixelsPerFrame + 120, view.width)
-  const height = rows.reduce((total, row) => total + row.height + gap, rulerHeight)
+  const width = Math.max(Math.floor(length * pixelsPerFrame + timelineTail), view.width)
+  const height = timelineHeight(tracks, bands.length)
   const preview = drag.phase === "dragging" ? drag.preview : null
   const rowOf = (track: string) => rows.find((row) => row.track.id === track)
 

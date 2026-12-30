@@ -578,7 +578,7 @@ inStudio("a change after the video marks it old, with what it costs to make agai
 })
 
 inStudio("colouring an asset changes its clips, and chosen videos can be made again", "#/asset/s1/-/a-kettle", async (page) => {
-  await button(page, "Edit").click()
+  await choose(page, "Page", "Edit")
   await page.getByLabel("Enamel").fill("#2f7d4a")
   await page.getByRole("button", { name: /Regenerate 5 videos/ }).waitFor()
   await page.getByRole("checkbox").first().uncheck()
@@ -596,7 +596,7 @@ inStudio("the script shows only one person when asked, and a line changes the ep
   await choose(page, "Show lines of", "Everyone")
   assert.equal(await page.locator(".st-script-scene").count(), 4)
   await page.getByRole("textbox", { name: /June.s line in 2B/ }).fill("I was awake.")
-  await button(page, "Edit").click()
+  await choose(page, "Page", "Edit")
   await page.locator('.cr-clip[aria-label="June: I was awake."]').waitFor()
 })
 
@@ -658,7 +658,7 @@ inStudio("sidebars stay closed while editing and list only the open thing's sect
 })
 
 inStudio("a place carries its season and episode over", "", async (page) => {
-  await page.getByRole("navigation", { name: "Episode" }).getByRole("button", { name: "Characters" }).click()
+  await choose(page, "Page", "Characters")
   assert.equal(await page.getByRole("row").count(), 6)
   await choose(page, "Episode", "2  The logbook")
   assert.equal(await page.getByRole("row").count(), 4)
@@ -698,8 +698,8 @@ inStudio("the script's input tucks away to the side, keeps its words, and comes 
   const open = button(page, "What happens next")
   const [place, icon] = [await centre(page.locator(".st-place:not([hidden])")), await centre(open)]
   assert(place.x + place.width - icon.x - icon.width < 24, "it sits at the side")
-  await page.locator(".st-places").getByText("Characters").click()
-  await page.locator(".st-places").getByText("Script").click()
+  await choose(page, "Page", "Characters")
+  await choose(page, "Page", "Script")
   assert.equal(await box.count(), 0)
   await open.click()
   assert(await box.evaluate((node) => node === document.activeElement), "it is ready to type in")
@@ -755,9 +755,79 @@ inStudio("the episode's picture is whole when the window is narrow", "", async (
   }
 }, { width: 833, height: 685 })
 
+const sceneLanes = (page) => page.locator(".st-scene-time .cr-timeline")
+const zoomIn = async (page) => {
+  await button(page, "Zoom in").click({ clickCount: 3 })
+  await until("the timeline is wider than its window", () => sceneLanes(page).evaluate((node) => node.scrollWidth > node.clientWidth * 1.5))
+}
+
+inStudio("a scene's timeline shows every row, and any scroll moves along it", "#/edit/s1/e3/e3s1", async (page) => {
+  const lanes = sceneLanes(page)
+  const spare = await lanes.evaluate((node) => [node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight])
+  assert.deepEqual(spare, [0, 0])
+  const [time, picture, side] = [await centre(page.locator(".st-scene-time")), await centre(page.locator(".st-scene-main")), await centre(page.locator(".st-scene-side"))]
+  assert(time.width >= picture.width + side.width - 1, "it runs under the picture and the panel")
+  assert(side.y + side.height <= time.y + 1, "the panel ends where the timeline starts")
+  await zoomIn(page)
+  await lanes.hover()
+  const left = () => lanes.evaluate((node) => node.scrollLeft)
+  for (const [x, y] of [[0, 120], [120, 0], [120, 40]]) {
+    const before = await left()
+    await page.mouse.wheel(x, y)
+    await until(`a scroll of ${x}, ${y} moves it`, async () => (await left()) >= before + 100)
+  }
+  await page.mouse.wheel(0, -2000)
+  await until("it scrolls back", async () => (await left()) === 0)
+}, { width: 833, height: 685 })
+
+inStudio("the scene's timeline can be made shorter, and then scrolls down", "#/edit/s1/e3/e3s1", async (page) => {
+  const lanes = sceneLanes(page)
+  const before = await centre(lanes)
+  const divider = await centre(page.getByRole("separator", { name: "Timeline height" }))
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + 80, { steps: 4 })
+  await page.mouse.up()
+  await until("it is shorter", async () => (await centre(lanes)).height <= before.height - 60)
+  await lanes.hover()
+  await page.mouse.wheel(0, 300)
+  await until("the last row is in view", () => lanes.evaluate((node) => node.scrollTop > 0 && node.scrollTop + node.clientHeight >= node.scrollHeight - 1))
+}, { width: 833, height: 685 })
+
+inStudio("scrolling away while a scene plays stays where it was put", "#/edit/s1/e3/e3s1", async (page) => {
+  await zoomIn(page)
+  const lanes = sceneLanes(page)
+  await page.locator(".st-scene").getByRole("button", { name: "Play", exact: true }).click()
+  await lanes.hover()
+  await page.mouse.wheel(0, 1500)
+  await until("it has scrolled", () => lanes.evaluate((node) => node.scrollLeft > 1000))
+  const put = await lanes.evaluate((node) => node.scrollLeft)
+  await page.waitForTimeout(400)
+  assert.equal(await lanes.evaluate((node) => node.scrollLeft), put)
+}, { width: 833, height: 685 })
+
+inStudio("everything in the scene's panel shares one left and one right edge", "#/edit/s1/e3/e3s1", async (page) => {
+  const side = page.locator(".st-scene-side")
+  const edges = async (selector) => side.locator(selector).evaluateAll((nodes) => nodes.filter((node) => node.offsetParent).map((node) => node.getBoundingClientRect()).map(({ left, right }) => [Math.round(left), Math.round(right)]))
+  await side.getByRole("tab", { name: "Edit", exact: true }).click()
+  const [[left, right]] = await edges(".st-icon-tabs")
+  assert.equal((await edges(".cr-tab"))[0][0], left)
+  for (const name of ["Shot", "Camera", "Light and look"]) {
+    await side.getByRole("tab", { name, exact: true }).click()
+    const rows = await edges(".cr-property")
+    assert(rows.length >= 4, name)
+    for (const row of rows) assert.deepEqual(row, [left, right], name)
+    const fields = await edges(".cr-property-value > :last-child:not(.st-budget)")
+    for (const field of fields) assert.equal(field[1], right, name)
+    const starts = await edges(".cr-property-value > :first-child")
+    assert.equal(new Set(starts.map(([start]) => start)).size, 1, `${name} values start together`)
+  }
+  assert.deepEqual(await edges(".st-wide"), [[left, right]])
+}, { width: 833, height: 685 })
+
 inStudio("a new series starts from a sentence", "#/inbox", async (page) => {
   await button(page, "Slack Tide").click()
-  assert.equal(await page.getByRole("menuitem", { name: /movie, coming soon/ }).getAttribute("aria-disabled"), "true")
+  assert.equal(await page.locator('[role="menuitem"][aria-disabled="true"]').count(), 0)
   await page.getByRole("menuitem", { name: "New series" }).click()
   await send(page, "What the series is about", "Two brothers run a night train")
   await send(page, "What happens next", "The train stops at a pier. Nobody gets off.")
@@ -772,6 +842,37 @@ inStudio("a name shows a card on hover, and opens the person with command and cl
   await page.getByRole("heading", { name: "Mara Voss", level: 1 }).waitFor()
   assert.equal(await page.getByRole("tab").count(), 3)
 })
+
+const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .st-writing, .st-version, .st-project, .cr-media[data-view='row']"
+const cramped = (page) => page.evaluate((selector) => [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility()).flatMap((node) => {
+  const box = node.getBoundingClientRect()
+  const text = [...node.querySelectorAll("svg, span, b, button")].filter((one) => one.tagName === "svg" || (one.textContent && !one.children.length)).map((one) => one.getBoundingClientRect()).filter(({ width }) => width > 0)
+  const problems = []
+  if (parseFloat(getComputedStyle(node).borderTopLeftRadius) < 4) problems.push("square")
+  if (text.length && Math.min(...text.map(({ left }) => left)) - box.left < 6) problems.push("no room at the left")
+  for (let up = node.parentElement; up; up = up.parentElement) {
+    if (getComputedStyle(up).overflowX === "visible") continue
+    const edge = up.getBoundingClientRect()
+    if (box.left < edge.left - 0.5 || box.right > edge.right + 0.5) problems.push(`cut by ${up.className}`)
+    break
+  }
+  return problems.map((problem) => `${node.className || node.parentElement.className}: ${problem}`)
+}), lit)
+for (const at of ["", "#/script/s1/e3", "#/season/s1", "#/character/s1/e3/mara", "#/inbox"]) {
+  inStudio(`rows that light up are round, padded and whole ${at}`, at, async (page) => {
+    await button(page, "Agent").click()
+    await page.getByRole("tab", { name: "Done", exact: true }).click()
+    await page.locator(".st-did button").first().hover()
+    assert.deepEqual([...new Set(await cramped(page))], [])
+  }, { width: 1440, height: 850 })
+}
+
+inStudio("a sound's versions light up whole", "#/edit/s1/e3/e3s1", async (page) => {
+  await page.locator(".st-scene-time .cr-clip").filter({ hasText: "Low strings" }).click()
+  await page.getByRole("button", { name: "Make five versions" }).click()
+  await page.locator(".st-version").first().hover()
+  assert.deepEqual([...new Set(await cramped(page))], [])
+}, { width: 833, height: 685 })
 
 const places = ["", "#/edit/s1/e3/e3s2", "#/script/s1/e3", "#/season/s1", "#/character/s1/e3/mara", "#/character/s1/-/june/consistency", "#/asset/s1/-/a-light", "#/inbox"]
 for (const width of [1440, 833, 720, 400]) {

@@ -1,6 +1,6 @@
 import { Copy, ChevronLeft, ChevronRight, Maximize2, Scissors, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Divider, IconButton, SceneList, Timeline, Transport, Viewer, ZoomControl, type MenuItem } from "../../src/index.ts"
+import { Divider, IconButton, SceneList, Timeline, timelineFit, Transport, Viewer, ZoomControl, type MenuItem } from "../../src/index.ts"
 import { usePlayback } from "../editor/clock.ts"
 import { clipsOf, copyShot, joinsOf, movedClip, shift, splitShot, tracks, without } from "./clips.ts"
 import type { Chosen } from "./edit-panel.tsx"
@@ -10,7 +10,7 @@ import { usePeaks, useSounds } from "./sound.ts"
 import { layersAt, Stage, useStrips } from "./stage-view.tsx"
 import { Person } from "./people.tsx"
 import type { useShow } from "./store.ts"
-import { useKeys, useWidth } from "./use.ts"
+import { useKeys, useRoom } from "./use.ts"
 
 export type EditPlaceProps = { store: ReturnType<typeof useShow>; episode: Episode; busy: boolean; watching: boolean; onWatching: (on: boolean) => void; onOpen: (scene: string, shot: string | null, edit?: Chosen) => void }
 
@@ -22,7 +22,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
   const length = Math.max(1, shots.reduce((sum, one) => sum + one.length, 0))
   const { frame, playing, looping, setPlaying, setLooping, seek } = usePlayback(length, rate.num, 0)
   const [selected, setSelected] = useState<string | null>(null)
-  const [box, room] = useWidth()
+  const [box, room] = useRoom()
   const [zoom, setZoom] = useState<number | null>(null)
   const [tall, setTall] = useState(330)
   const [listWidth, setListWidth] = useState(264)
@@ -30,7 +30,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
   const listed = room >= 560
   const widest = Math.max(200, Math.min(400, Math.round(room * 0.34)))
   const list = Math.min(listWidth, widest)
-  const fit = Math.max(0.3, (room - (small ? 44 : 168) - 150) / length)
+  const fit = Math.max(0.3, timelineFit(room, length, small))
   const pixels = zoom ?? fit
   const strips = useStrips(shots, show)
   const peaks = usePeaks()
@@ -165,6 +165,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
             ]}
             onBand={(id) => (episode.scenes.some((scene) => scene.id === id) ? onOpen(id, null) : pick(id))}
             compact={small}
+            playing={playing}
             menuFor={menuFor}
             onOpen={openClip}
             onSeek={(to) => (setPlaying(false), seek(to))}

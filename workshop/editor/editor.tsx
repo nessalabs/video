@@ -1,6 +1,6 @@
 import { Clapperboard, Download, Magnet, Moon, PanelLeft, PanelRight, Redo2, Scissors, Shapes, SlidersHorizontal, Sun, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Button, captionLooks, Caption, Divider, IconButton, LevelMeter, Menu, Scrubber, Tabs, Timeline, Transport, Viewer, ZoomControl, type ClipSpan } from "../../src/index.ts"
+import { Button, captionLooks, Caption, Divider, IconButton, LevelMeter, Menu, Scrubber, Tabs, Timeline, timelineFit, Transport, Viewer, ZoomControl, type ClipSpan } from "../../src/index.ts"
 import { end } from "../../src/timeline/model/clips.ts"
 import { cut, insert, remove, split } from "../../src/timeline/model/edits.ts"
 import { AdjustPanel } from "./adjust-panel.tsx"
@@ -93,7 +93,7 @@ export function Editor({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     })
 
   const zoomTo = (to: number) => setZoom(Math.min(zoomRange.max, Math.max(zoomRange.min, to)))
-  const fit = () => zoomTo((width - (small ? 44 : 168) - 60) / Math.max(1, length))
+  const fit = () => zoomTo(timelineFit(width, length, small))
 
   const keys = useRef<(event: KeyboardEvent) => void>(() => {})
   keys.current = (event) => {

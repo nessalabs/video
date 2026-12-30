@@ -19,7 +19,7 @@ import { SeasonPlace } from "./season-place.tsx"
 import { assetOf, characterOf, episodeOf, episodesOf, firstName, lengthOf, numberOf, seasonOf, seasonsOf, second, startShow, type Show } from "./show.ts"
 import { useShow } from "./store.ts"
 import { useTalks } from "./talks.tsx"
-import { useWidth } from "./use.ts"
+import { useRoom } from "./use.ts"
 
 type Focused = { scene: string; shot: string | null; edit: Chosen | null }
 
@@ -81,7 +81,7 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
   const [watching, setWatching] = useState(false)
   const [asking, setAsking] = useState(false)
   const [others, setOthers] = useState<readonly Show[]>([])
-  const [box, room] = useWidth()
+  const [box, room] = useRoom()
   const seasonsNow = useRef(seasons)
   seasonsNow.current = seasons
   const send = useCallback((event: DeskEvent) => setDesk((now) => step(now, event, seasonsNow.current)), [])
@@ -210,8 +210,6 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
                 <Menu
                   items={[
                     { name: "New series", icon: <Plus />, onSelect: () => setAsking(true) },
-                    { name: "New movie, coming soon", disabled: true },
-                    { name: "New YouTube channel, coming soon", disabled: true },
                     ...(others.length ? ["divider" as const, ...others.map((one) => ({ name: one.name, onSelect: () => begin(one) }))] : []),
                     "divider",
                     { name: dark ? "Light" : "Dark", icon: dark ? <Sun /> : <Moon />, onSelect: () => onDark(!dark) },
@@ -238,11 +236,7 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
               <div className="st-bar">
                 <Select look="bare" label="Season" value={place.season ?? "all"} options={[...(seesAll ? [{ value: "all", name: "All seasons" }] : []), ...show.seasons.map(({ id, name }) => ({ value: id, name }))]} onChange={(id) => send({ type: "season", season: id === "all" ? null : id })} />
                 {place.kind !== "season" && place.season && <Select look="bare" label="Episode" value={place.episode ?? "all"} options={[...(seesAll ? [{ value: "all", name: "All episodes" }] : []), ...(seasonOf(show, place.season)?.episodes ?? []).map((one, i) => ({ value: one.id, name: `${i + 1}  ${one.title}` }))]} onChange={(id) => (setFocused(null), send({ type: "episode", episode: id === "all" ? null : id }))} />}
-                {(inEpisode || place.kind === "season") && (
-                  <nav className="st-places" aria-label="Episode">
-                    {([["edit", "Edit"], ["script", "Script"], ["characters", "Characters"]] as const).filter(([kind]) => place.kind !== "season" || kind !== "characters").map(([kind, name]) => <button key={kind} type="button" className="label" aria-current={place.kind === kind ? "page" : undefined} onClick={(event) => go(kind, { inNewTab: event.metaKey || event.ctrlKey })}>{name}</button>)}
-                  </nav>
-                )}
+                {(inEpisode || place.kind === "season") && <Select look="bare" label="Page" value={place.kind} options={place.kind === "season" ? [{ value: "season", name: "Overview" }, ...pages.slice(0, 2)] : pages} onChange={(kind) => kind !== place.kind && go(kind as Page)} />}
                 <span className="st-gap" />
                 <IconButton name={store.last ? `Undo ${store.last}` : "Undo"} keys="⌘Z" disabled={!store.last} onClick={store.undo}><Undo2 aria-hidden /></IconButton>
                 <IconButton name={store.next ? `Redo ${store.next}` : "Redo"} keys="⇧⌘Z" disabled={!store.next} onClick={store.redo}><Redo2 aria-hidden /></IconButton>
@@ -269,6 +263,9 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     </Around.Provider>
   )
 }
+
+type Page = "edit" | "script" | "characters"
+const pages: { value: Page; name: string }[] = [{ value: "edit", name: "Edit" }, { value: "script", name: "Script" }, { value: "characters", name: "Characters" }]
 
 const PlaceKey = ({ children }: { children: ReactNode }) => <>{children}</>
 

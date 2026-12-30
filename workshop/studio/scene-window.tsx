@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Plus, Redo2, Scissors, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react"
-import { Chat, Divider, FocusWindow, IconButton, Menu, Select, Tabs, Timeline, Transport, Viewer, ZoomControl } from "../../src/index.ts"
+import { Chat, Divider, FocusWindow, IconButton, Menu, Select, Tabs, Timeline, timelineFit, timelineHeight, Transport, Viewer, ZoomControl } from "../../src/index.ts"
 import { ready, step, type Recording, type RecordingEvent } from "../../src/studio/model/camera-recording.ts"
 import { cameraAt } from "../stage/engine.ts"
 import { usePlayback } from "../editor/clock.ts"
@@ -13,7 +13,7 @@ import { usePeaks, useSounds } from "./sound.ts"
 import { layersAt, Stage, useStrips } from "./stage-view.tsx"
 import type { Talks } from "./talks.tsx"
 import type { useShow } from "./store.ts"
-import { useKeys, useWidth } from "./use.ts"
+import { useKeys, useRoom } from "./use.ts"
 
 const sounds: readonly { name: string; sound: SoundName; seconds: number }[] = [
   { name: "Waves", sound: "waves", seconds: 6 }, { name: "Foghorn", sound: "foghorn", seconds: 3 }, { name: "Rope creak", sound: "creak", seconds: 2.5 }, { name: "Engine", sound: "engine", seconds: 5 }, { name: "Radio static", sound: "static", seconds: 4 }, { name: "Bell", sound: "bell", seconds: 1.5 },
@@ -34,14 +34,13 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
   const [side, setSide] = useState(startEdit ? "edit" : "chat")
   const [ask, setAsk] = useState("")
   const [width, setWidth] = useState(340)
-  const [box, room] = useWidth()
+  const [box, room, high] = useRoom()
   const [zoom, setZoom] = useState<number | null>(null)
   const narrow = room < 600
   const widest = Math.max(280, Math.min(480, Math.round(room * 0.42)))
   const beside = Math.min(width, widest)
-  const stage = narrow ? room : room - beside
-  const compact = stage < 560
-  const fit = Math.max(0.5, (stage - (compact ? 44 : 168) - (compact ? 60 : 150)) / Math.max(1, length))
+  const compact = room < 560
+  const fit = Math.max(0.5, timelineFit(room, length, compact))
   const pixels = zoom ?? fit
   const strips = useStrips(scene.shots, show)
   const peaks = usePeaks()
@@ -51,6 +50,12 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
   const at = under ?? all[0]!
   const { clips, heard } = useMemo(() => clipsOf(all, episode, offset, strips, peaks, (id) => firstName(characterOf(show, id)!)), [all, episode, offset, strips, peaks, show.characters])
   useSounds(heard, frame, playing)
+
+  const rows = useMemo(() => tracks.filter(({ id }) => (id !== "effects-2" && id !== "music") || clips.some(({ track }) => track === id)), [clips])
+  const whole = timelineHeight(rows, 1)
+  const [tall, setTall] = useState<number | null>(null)
+  const tallest = Math.max(120, high - 270)
+  const lanes = Math.min(tall ?? whole, tallest)
 
   const others = length - at.shot.length
   const [recording, setRecording] = useState<Recording>(() => ready(Math.max(second, scene.budget - others)))
@@ -196,6 +201,13 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
           <div className="st-under">
             <Transport frame={recording.phase === "ready" ? frame : at.start + recording.length} length={length} rate={rate} playing={playing} looping={looping} onPlay={setPlaying} onSeek={seek} onLoop={setLooping} />
           </div>
+        </div>
+        {!narrow && <Divider label="Chat and edit width" direction="across" grows={-1} size={beside} min={280} max={widest} normal={Math.min(340, widest)} onSize={setWidth} />}
+        <aside className="st-scene-side" style={narrow ? undefined : { width: beside }}>
+          <Tabs label="Chat or edit" value={side} onChange={setSide} tabs={[{ value: "chat", name: "Chat", panel: chat }, { value: "edit", name: "Edit", panel: edit }]} />
+        </aside>
+        {!narrow && <Divider label="Timeline height" direction="down" grows={-1} size={lanes} min={120} max={Math.min(whole, tallest)} normal={Math.min(whole, tallest)} onSize={setTall} />}
+        <section className="st-scene-time" aria-label="Scene timeline">
           <div className="st-tools">
             <IconButton name="Split" keys="S" onClick={split}><Scissors aria-hidden /></IconButton>
             <IconButton name="Delete" keys="⌫" onClick={drop}><Trash2 aria-hidden /></IconButton>
@@ -208,12 +220,12 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
               <button type="button" className="cr-button label" data-look="bare"><Plus aria-hidden />Sound</button>
             </Menu>
             <span className="st-gap" />
-            {stage >= 420 && !narrow && <ZoomControl value={pixels} min={0.5} max={24} onChange={setZoom} onFit={() => setZoom(null)} />}
+            {!narrow && <ZoomControl value={pixels} min={0.5} max={24} onChange={setZoom} onFit={() => setZoom(null)} />}
           </div>
-          <div className="st-lanes">
+          <div className="st-lanes" style={{ height: narrow ? whole : lanes }}>
             <Timeline
               revision={show.revision}
-              tracks={tracks.filter(({ id }) => (id !== "effects-2" || clips.some(({ track }) => track === id)) && (id !== "music" || clips.some(({ track }) => track === id)))}
+              tracks={rows}
               clips={clips}
               rate={rate}
               length={length}
@@ -224,6 +236,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
               bands={[all.map(({ shot, start, label }) => ({ id: shot.id, from: start, to: start + shot.length, name: `${label}  ${shot.what}`, on: shot.id === at.shot.id }))]}
               onBand={(id) => pick([id])}
               compact={compact}
+              playing={playing}
               onSeek={(to) => (setPlaying(false), seek(to))}
               onSelect={pick}
               onChange={(clip) => change("move", (one) => movedClip(one, episode, all, offset, { revision: show.revision, tracks, clips }, clip))}
@@ -232,11 +245,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
               onJoin={(join) => cut(all.find(({ start }) => start === join.at)!.shot.id)}
             />
           </div>
-        </div>
-        {!narrow && <Divider label="Chat and edit width" direction="across" grows={-1} size={beside} min={280} max={widest} normal={Math.min(340, widest)} onSize={setWidth} />}
-        <aside className="st-scene-side" style={narrow ? undefined : { width: beside }}>
-          <Tabs label="Chat or edit" value={side} onChange={setSide} tabs={[{ value: "chat", name: "Chat", panel: chat }, { value: "edit", name: "Edit", panel: edit }]} />
-        </aside>
+        </section>
       </div>
     </FocusWindow>
   )

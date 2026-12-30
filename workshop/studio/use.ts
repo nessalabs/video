@@ -1,16 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
-export function useWidth() {
+export function useRoom() {
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(1200)
+  const [height, setHeight] = useState(800)
   useLayoutEffect(() => {
     if (!box) return
     if (box.clientWidth) setWidth(box.clientWidth)
-    const watcher = new ResizeObserver(([entry]) => entry!.contentRect.width && setWidth(entry!.contentRect.width))
+    if (box.clientHeight) setHeight(box.clientHeight)
+    const watcher = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect
+      if (width) setWidth(width)
+      if (height) setHeight(height)
+    })
     watcher.observe(box)
     return () => watcher.disconnect()
   }, [box])
-  return [setBox, width] as const
+  return [setBox, width, height] as const
 }
 
 const typing = "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=slider], [role=separator], [role=tab]"
