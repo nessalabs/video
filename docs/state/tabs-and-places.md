@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: What each tab shows, and which season and episode it carries along.
 parent: video
-sourceRevision: "4ad576f6131098ee32ae2625cddcc65ad2258d45"
+sourceRevision: "7517281971a7ebaf73c6daafe16f80dcc82abbb2"
 sources:
   - src/studio/model/places.ts
   - src/studio/model/places.test.ts
