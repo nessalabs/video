@@ -39,7 +39,7 @@ const drag = async (page, from, by, during) => {
   await during?.()
   await page.mouse.up()
 }
-const button = (page, name) => page.getByRole("button", { name, exact: true })
+const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" })
 const slider = (page, name) => page.getByRole("slider", { name, exact: true })
 const clip = (page, name) => page.locator(".cr-timeline .cr-clip").filter({ hasText: name }).first()
 const number = async (target) => Number(await target.getAttribute("aria-valuenow"))
@@ -647,12 +647,12 @@ inStudio("what the agent did links to the exact place", "", async (page) => {
 })
 
 inStudio("sidebars stay closed while editing and list only the open thing's sections", "", async (page) => {
-  assert.equal(await page.locator(".st-side").count(), 0)
+  assert(!(await page.locator(".st-sides").isVisible()))
   await page.getByRole("tab", { name: "Mara Voss" }).click()
   await page.getByRole("navigation", { name: "Mara Voss sections" }).getByRole("button", { name: "Traits" }).click()
   await slider(page, "Laughs when she is cornered").waitFor()
   await page.keyboard.press("Control+\\")
-  assert.equal(await page.locator(".st-side").count(), 0)
+  assert(!(await page.locator(".st-sides").isVisible()))
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Looks" }).click()
   await page.getByText("Her father’s raincoat").waitFor()
 })
@@ -690,28 +690,201 @@ inStudio("the inbox's input stays at the bottom, with what was added in view", "
   assert.equal(await page.locator(".st-inbox .cr-row").first().locator(".cr-row-name").innerText(), "The newest one")
 }, { width: 1440, height: 700 })
 
-inStudio("the script's input tucks away to the side, keeps its words, and comes back", "#/script/s1/e1", async (page) => {
+inStudio("the script's box tucks itself away on the way down, and comes back", "#/script/s1/e3", async (page) => {
   const box = page.getByRole("textbox", { name: "What happens next" })
-  await box.fill("The light goes out.")
-  await button(page, "Tuck away").click()
-  assert.equal(await box.count(), 0)
   const open = button(page, "What happens next")
-  const [place, icon] = [await centre(page.locator(".st-place:not([hidden])")), await centre(open)]
-  assert(place.x + place.width - icon.x - icon.width < 24, "it sits at the side")
-  await choose(page, "Page", "Characters")
-  await choose(page, "Page", "Script")
+  const place = page.locator(".st-place:not([hidden])")
+  const tall = () => place.evaluate((node) => node.scrollHeight)
+  assert.equal(await button(page, "Tuck away").count(), 0)
+  const before = await tall()
+  await place.hover()
+  await page.mouse.wheel(0, 240)
+  await open.waitFor()
   assert.equal(await box.count(), 0)
+  assert.equal(await tall(), before, "nothing on the page moves")
+  const [outer, icon] = [await centre(place), await centre(open)]
+  assert(outer.x + outer.width - icon.x - icon.width < 24, "it sits at the side")
+  await page.mouse.wheel(0, -120)
+  await box.waitFor()
+  await page.mouse.wheel(0, 240)
   await open.click()
   assert(await box.evaluate((node) => node === document.activeElement), "it is ready to type in")
   await box.fill("The light goes out.")
-  await button(page, "Tuck away").click()
-  await open.click()
-  assert.equal(await box.inputValue(), "The light goes out.")
-  const before = await page.locator(".st-script-scene").count()
+  await place.hover({ position: { x: 300, y: 200 } })
+  await page.waitForTimeout(700)
+  await page.mouse.wheel(0, 240)
+  await page.waitForTimeout(200)
+  assert.equal(await box.inputValue(), "The light goes out.", "it stays while it holds words")
+  const scenes = await page.locator(".st-script-scene").count()
   await box.press("Enter")
-  await until("the scene is added", async () => (await page.locator(".st-script-scene").count()) === before + 1)
-  const [scene, floating] = [await centre(page.locator(".st-script-scene").last()), await centre(page.locator(".cr-floating-box"))]
-  assert(scene.y + scene.height <= floating.y, "the new scene shows above the input")
+  await until("the scene is added", async () => (await page.locator(".st-script-scene").count()) === scenes + 1)
+}, { width: 1440, height: 600 })
+
+inStudio("a box nobody uses tucks itself away", "#/inbox", async (page) => {
+  await page.getByRole("textbox", { name: "Add to the inbox" }).waitFor()
+  await button(page, "Add to the inbox").waitFor({ timeout: 20000 })
+})
+
+const field = (page, name) => page.getByRole("textbox", { name, exact: true })
+const has = (page, name, value) => until(`${name} says ${value}`, async () => (await field(page, name).inputValue()) === value)
+
+inStudio("a scene is written by hand, with only the keyboard after the first click", "#/script/s1/e3", async (page) => {
+  await page.getByRole("complementary").getByRole("button", { name: "New scene", exact: true }).click()
+  await page.keyboard.type("Lighthouse stairs")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("The lamp is off.")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Feet on iron")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("June: It was me.")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Mara: I know.")
+  await page.keyboard.press("Enter")
+  await has(page, "June’s line in 5D", "")
+  await page.keyboard.type("Dave: Who is up there?")
+  await page.keyboard.press("Enter")
+  await has(page, "What 5A shows", "Feet on iron")
+  await has(page, "June’s line in 5B", "It was me.")
+  await has(page, "Mara’s line in 5C", "I know.")
+  await has(page, "Dave’s line in 5D", "Who is up there?")
+  await page.getByRole("navigation", { name: /sections/ }).getByRole("button", { name: /5\s+Lighthouse stairs/ }).waitFor()
+  await page.keyboard.press("Enter")
+  await has(page, "Mara’s line in 5E", "")
+  await page.keyboard.press("Backspace")
+  await until("the empty line is gone", async () => (await field(page, "What 5E shows").count()) === 0)
+  assert(await field(page, "Dave’s line in 5D").evaluate((node) => node === document.activeElement))
+  await button(page, "Open scene 5").click()
+  await inScene(page).getByText("Lighthouse stairs").first().waitFor()
+})
+
+inStudio("a whole script is added at once, with the people in it", "#/script/s1/e3", async (page) => {
+  await button(page, "Add a script").click()
+  const dialog = page.getByRole("dialog")
+  assert(await button(dialog, "Add").isDisabled())
+  await field(dialog, "Script").fill("INT. RADIO ROOM - NIGHT\n\nIdris waits.\n\nIDRIS\nHarbour, go ahead.\n\nPETRA (V.O.)\nIs she there?\n\nEXT. PIER - DAWN\n\nNobody.")
+  await dialog.getByText("2 scenes, 3 shots, 2 lines. Petra is new.").waitFor()
+  await button(dialog, "Add").click()
+  await has(page, "Name of scene 5", "Radio room")
+  await has(page, "Name of scene 6", "Pier")
+  await has(page, "Petra’s line in 5B", "Is she there?")
+  await button(page, "Undo script").click()
+  await until("one undo takes it all back", async () => (await field(page, "Name of scene 5").count()) === 0)
+})
+
+inStudio("a file opens as a script", "#/script/s1/e1", async (page) => {
+  await button(page, "Add a script").click()
+  await page.locator("input[type=file]").setInputFiles({ name: "night.txt", mimeType: "text/plain", buffer: Buffer.from("1 The pier\nMara: Hello?") })
+  await page.getByText("1 scene, 1 shot, 1 line").waitFor()
+})
+
+inStudio("a line says who is talking, with a face, and can go to someone else", "#/script/s1/e3", async (page) => {
+  const said = page.locator(".st-line-said").first()
+  await until("the face is drawn", async () => (await said.locator(".cr-avatar img").count()) === 1)
+  await said.locator(".cr-person").hover()
+  const card = page.locator(".cr-person-card")
+  await card.getByText("Mara Voss").waitFor()
+  await until("the card has a face", async () => (await card.locator("img").count()) === 1)
+  assert((await centre(card.locator(".cr-avatar"))).cy < (await centre(card.getByText("Mara Voss"))).cy, "the details are below the face")
+  await page.mouse.move(700, 20)
+  await until("the card goes away", async () => (await card.count()) === 0)
+  await said.hover()
+  await said.getByRole("button", { name: "Said by" }).click()
+  await page.getByRole("menuitem", { name: "June Voss" }).click()
+  await has(page, "June’s line in 1A", "You wrote it down. You always write it down.")
+})
+
+inStudio("a season is written on one page", "#/season/s1/-/-/story", async (page) => {
+  const first = field(page, "Story, 1")
+  const text = await first.inputValue()
+  await first.click()
+  await page.keyboard.press("Control+End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Then the light moves.")
+  await has(page, "Story, 1", text)
+  await has(page, "Story, 2", "Then the light moves.")
+  await page.keyboard.press("Home")
+  await page.keyboard.press("Backspace")
+  await has(page, "Story, 1", `${text}Then the light moves.`)
+  await button(page, "New episode").click()
+  await page.keyboard.type("The hearing")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Everyone has to say it.")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("June stands up.")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Bram sits down.")
+  await has(page, "Title of episode 7", "The hearing")
+  await has(page, "Goal of episode 7", "Everyone has to say it.")
+  await has(page, "What happens in episode 7, 2", "Bram sits down.")
+  await page.keyboard.press("Alt+ArrowUp")
+  await has(page, "What happens in episode 7, 1", "Bram sits down.")
+  await button(page, "Open the script of episode 7").click()
+  await has(page, "What happens, 1", "Bram sits down.")
+  await button(page, "Draft it from what happens").click()
+  await until("each thing that happens is a scene", async () => (await page.locator(".st-script-scene").count()) === 2)
+})
+
+inStudio("a new season opens ready to write, and undo takes it away", "#/inbox", async (page) => {
+  await button(page, "New season").click()
+  await has(page, "Name of the season", "Season 3")
+  await field(page, "Story, 1").fill("Ten years later.")
+  await field(page, "Name of the season").click()
+  for (const name of ["Undo story", "Undo new season"]) await button(page, name).click()
+  await until("a season that exists is shown", async () => (await field(page, "Name of the season").inputValue()) !== "Season 3")
+})
+
+inStudio("back and forward follow what was seen, in each tab", "#/inbox", async (page) => {
+  const back = button(page, "Back")
+  const forward = button(page, "Forward")
+  assert(await back.isDisabled())
+  await page.getByRole("complementary", { name: "Sidebar" }).getByRole("button", { name: "Characters" }).click()
+  await page.getByRole("button", { name: "Idris Kole" }).click()
+  await page.getByRole("tab", { name: "Idris Kole" }).waitFor()
+  await back.click()
+  await page.getByRole("tab", { name: "Characters" }).waitFor()
+  await page.keyboard.press("Control+[")
+  await page.getByRole("tab", { name: "Inbox" }).waitFor()
+  assert(await back.isDisabled())
+  await page.keyboard.press("Control+]")
+  await forward.click()
+  await page.getByRole("tab", { name: "Idris Kole" }).waitFor()
+  assert(await forward.isDisabled())
+  await button(page, "New tab").click()
+  assert(await back.isDisabled(), "a new tab has nowhere to go back to")
+})
+
+inStudio("going back returns to the same spot on the page", "#/script/s1/e3", async (page) => {
+  const place = page.locator(".st-place:not([hidden])")
+  await place.hover()
+  await page.mouse.wheel(0, 700)
+  await until("it scrolls", async () => (await place.evaluate((node) => node.scrollTop)) >= 600)
+  const at = await place.evaluate((node) => node.scrollTop)
+  await page.getByRole("complementary", { name: "Sidebar" }).getByRole("button", { name: "Characters" }).click()
+  assert.equal(await place.evaluate((node) => node.scrollTop), 0)
+  await button(page, "Back").click()
+  await until("it is where it was", async () => Math.abs((await place.evaluate((node) => node.scrollTop)) - at) < 2)
+}, { width: 1440, height: 600 })
+
+inStudio("the sidebar runs the full height, and the tabs slide over for it", "#/inbox", async (page) => {
+  const side = page.locator(".st-side")
+  const tab = page.getByRole("tab", { name: "Inbox" })
+  const toggle = async () => (await centre(button(page, /sidebar$/))).x
+  const [open, wide, at] = [await centre(side), await centre(tab), await toggle()]
+  assert.equal(open.y, 0)
+  assert.equal(open.height, 900)
+  assert(wide.x >= open.x + open.width, "the tabs start after it")
+  await button(page, "Hide sidebar").click()
+  await until("the tabs move left", async () => (await centre(tab)).x < wide.x - 60)
+  assert.equal(await toggle(), at, "the button stays under the pointer")
+  await until("it is gone", async () => !(await side.isVisible()))
+  await button(page, "Show sidebar").click()
+  await until("the tabs are back", async () => (await centre(tab)).x === wide.x)
+})
+
+inStudio("a scene is added from the list while editing", "#/edit/s1/e3", async (page) => {
+  await page.getByRole("group", { name: "Scenes" }).getByRole("button", { name: "New scene", exact: true }).click()
+  await inScene(page).getByText("New scene").first().waitFor()
+  await inScene(page).getByText("5A").first().waitFor()
 })
 
 for (const width of [833, 1000]) {
@@ -731,11 +904,11 @@ for (const width of [833, 1000]) {
 }
 
 inStudio("on a phone a panel takes the page's place, and picking something gives it back", "#/inbox", async (page) => {
-  await button(page, "Show sidebars").click()
+  await button(page, "Show sidebar").click()
   assert.equal(await page.locator(".st-main").isVisible(), false)
   await page.getByRole("button", { name: "Characters" }).click()
   await page.getByRole("heading", { name: "Characters" }).waitFor()
-  assert.equal(await page.locator(".st-sides").count(), 0)
+  assert(!(await page.locator(".st-sides").isVisible()))
 }, { width: 400, height: 760 })
 
 for (const [width, height] of [[833, 685], [660, 600]]) {
@@ -747,7 +920,7 @@ for (const [width, height] of [[833, 685], [660, 600]]) {
 }
 
 inStudio("the episode's picture is whole when the window is narrow", "", async (page) => {
-  for (const name of ["Show sidebars", "Agent"]) {
+  for (const name of ["Show sidebar", "Agent"]) {
     await button(page, name).click()
     const [view, picture] = [await centre(page.locator(".st-view")), await centre(page.locator(".st-view canvas"))]
     assert(picture.y >= view.y && picture.y + picture.height <= view.y + view.height, `with ${name}`)
@@ -888,7 +1061,7 @@ inStudio("a name shows a card on hover, and opens the person with command and cl
   assert.equal(await page.getByRole("tab").count(), 3)
 })
 
-const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .st-writing, .st-version, .cr-sounds li, .st-project, .cr-media[data-view='row']"
+const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .cr-writing, .st-version, .cr-sounds li, .st-project, .cr-media[data-view='row']"
 const cramped = (page) => page.evaluate((selector) => [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility()).flatMap((node) => {
   const box = node.getBoundingClientRect()
   const text = [...node.querySelectorAll("svg, span, b, button")].filter((one) => one.tagName === "svg" || (one.textContent && !one.children.length)).map((one) => one.getBoundingClientRect()).filter(({ width }) => width > 0)

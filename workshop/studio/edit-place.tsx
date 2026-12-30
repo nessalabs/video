@@ -9,6 +9,7 @@ import { characterOf, firstName, inScene, placed, rate, worldOf, type Episode } 
 import { usePeaks, useSounds } from "./sound.ts"
 import { layersAt, Stage, useStrips } from "./stage-view.tsx"
 import { Person } from "./people.tsx"
+import { blankScene, putScenes } from "./writing.ts"
 import type { useShow } from "./store.ts"
 import { useKeys, useRoom } from "./use.ts"
 
@@ -130,6 +131,11 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
             onOpen={(scene, shot) => onOpen(scene, shot ?? null)}
             onHover={setOver}
             menuFor={menuFor}
+            onAdd={() => {
+              const scene = blankScene(episode, null)
+              change("new scene", (all) => putScenes(all, episode.id, null, [scene]))
+              onOpen(scene.id, null)
+            }}
           />
         </aside>}
         {listed && <Divider label="Scene list width" direction="across" grows={1} size={list} min={200} max={widest} normal={Math.min(264, widest)} onSize={setListWidth} />}

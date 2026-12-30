@@ -18,7 +18,7 @@ export function sortItem(show: Show, text: string, file: boolean, episode: Episo
   return { kind, filed: null, to: null }
 }
 
-export function InboxPlace({ store, episode, tucked, onTuck }: { store: ReturnType<typeof useShow>; episode: Episode | undefined; tucked: boolean; onTuck: (tucked: boolean) => void }) {
+export function InboxPlace({ store, episode }: { store: ReturnType<typeof useShow>; episode: Episode | undefined }) {
   const { show, change } = store
   const { go } = useContext(Around)
   const [draft, setDraft] = useState("")
@@ -63,7 +63,7 @@ export function InboxPlace({ store, episode, tucked, onTuck }: { store: ReturnTy
         }))}
       />
       </article>
-      <FloatingBox name="Add to the inbox" icon={<Inbox aria-hidden />} tucked={tucked} onTuck={onTuck}>
+      <FloatingBox name="Add to the inbox" icon={<Inbox aria-hidden />} needed={!!draft || !show.inbox.length}>
         <MentionBox label="Add to the inbox" placeholder="Write something, or drop files here" value={draft} onChange={setDraft} onSend={(text) => put([text], false)} people={listed(show)} />
       </FloatingBox>
     </div>

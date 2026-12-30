@@ -79,6 +79,10 @@ import MentionBox from "../examples/mention-box.tsx"
 import mentionBoxCode from "../examples/mention-box.tsx?raw"
 import PersonCard from "../examples/person-card.tsx"
 import personCardCode from "../examples/person-card.tsx?raw"
+import Avatar from "../examples/avatar.tsx"
+import avatarCode from "../examples/avatar.tsx?raw"
+import LineList from "../examples/line-list.tsx"
+import lineListCode from "../examples/line-list.tsx?raw"
 import CameraMap from "../examples/camera-map.tsx"
 import cameraMapCode from "../examples/camera-map.tsx?raw"
 import RecordButton from "../examples/record-button.tsx"
@@ -121,8 +125,10 @@ export const catalogue: readonly { name: string; items: readonly Item[] }[] = [
     items: [
       { name: "Chat", id: "chat", layout: "form", note: "Choices come up inside the talk.", Example: Chat, code: chatCode },
       { name: "Mention box", id: "mention-box", layout: "form", note: "Type @ and a letter, then Enter.", Example: MentionBox, code: mentionBoxCode },
-      { name: "Floating box", id: "floating-box", layout: "form", note: "Stays at the bottom of what scrolls, and tucks into an icon.", Example: FloatingBox, code: floatingBoxCode },
+      { name: "Floating box", id: "floating-box", layout: "form", note: "Stays at the bottom of what scrolls. Scroll down, or leave it a while, and it tucks into an icon.", Example: FloatingBox, code: floatingBoxCode },
       { name: "Person card", id: "person-card", layout: "row", note: "Hover a name for a card. ⌘ click opens the person.", Example: PersonCard, code: personCardCode },
+      { name: "Avatar", id: "avatar", layout: "row", note: "", Example: Avatar, code: avatarCode },
+      { name: "Line list", id: "line-list", layout: "form", note: "Enter starts a line, Backspace joins two, ⌥ and an arrow moves one.", Example: LineList, code: lineListCode },
     ],
   },
   {

@@ -1,4 +1,6 @@
+import { Plus } from "lucide-react"
 import type { ReactNode } from "react"
+import { Button } from "../controls/button.tsx"
 import { Menu, type MenuItem } from "../controls/menu.tsx"
 
 export type ListedShot = { id: string; label: string; name: string; value?: ReactNode }
@@ -10,9 +12,10 @@ export type SceneListProps = {
   onOpen: (scene: string, shot?: string) => void
   onHover?: (over: { scene: string; shot: string | null } | null) => void
   menuFor?: (shot: string) => readonly MenuItem[]
+  onAdd?: () => void
 }
 
-export function SceneList({ scenes, current, onPick, onOpen, onHover, menuFor }: SceneListProps) {
+export function SceneList({ scenes, current, onPick, onOpen, onHover, menuFor, onAdd }: SceneListProps) {
   const over = (scene: string, shot: string | null) => ({ onPointerEnter: () => onHover?.({ scene, shot }), onFocus: () => onHover?.({ scene, shot }), onBlur: () => onHover?.(null) })
   return (
     <div className="cr-scenes body" role="group" aria-label="Scenes" onPointerLeave={() => onHover?.(null)}>
@@ -36,6 +39,7 @@ export function SceneList({ scenes, current, onPick, onOpen, onHover, menuFor }:
           })}
         </section>
       ))}
+      {onAdd && <Button look="bare" icon={<Plus aria-hidden />} onClick={onAdd}>New scene</Button>}
     </div>
   )
 }

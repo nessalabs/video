@@ -3,7 +3,7 @@ import { useContext, useState } from "react"
 import { Button, Chat, IconButton, Tabs, type ChatMessage } from "../../src/index.ts"
 import { stageOf } from "../../src/studio/model/shot-life.ts"
 import { draftScenes } from "./drafting.ts"
-import { Around, listed, personIn, type Go } from "./people.tsx"
+import { Around, listed, lowered, personIn, type Go } from "./people.tsx"
 import { editEpisode, episodesOf, firstName, newId, placed, scenesWith, type Did, type Episode, type Show } from "./show.ts"
 import type { useShow } from "./store.ts"
 
@@ -35,7 +35,7 @@ function reply(text: string, show: Show, episode: Episode | undefined): Answer {
   const who = show.characters.find((one) => lower.includes(firstName(one).toLowerCase()))
   if (who) {
     const scenes = scenesWith(show, who.id)
-    return { text: `@${firstName(who).toLowerCase()} is in ${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"}, and wants ${who.wants[0]!.toLowerCase()}${who.wants.slice(1)}`, ways: [{ name: "Their scenes", open: (go) => go("character", { open: who.id, section: "scenes" }) }, { name: "Consistency", open: (go) => go("character", { open: who.id, section: "consistency" }) }] }
+    return { text: `@${firstName(who).toLowerCase()} is in ${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"}${who.wants ? `, and wants ${lowered(who.wants)}` : "."}`, ways: [{ name: "Their scenes", open: (go) => go("character", { open: who.id, section: "scenes" }) }, { name: "Consistency", open: (go) => go("character", { open: who.id, section: "consistency" }) }] }
   }
   return { text: "In this sample I can draft a scene or an episode, look someone up, or tell you what is left. Try “add a scene where @june climbs the lighthouse at night”." }
 }

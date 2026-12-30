@@ -1,11 +1,11 @@
 import { Pause, Play, Plus, Sparkles } from "lucide-react"
 import { useContext, useMemo, useRef, useState } from "react"
-import { Button, IconButton, RowList, Select } from "../../src/index.ts"
+import { Button, IconButton, RowList, Select, Writing } from "../../src/index.ts"
 import { stageOf } from "../../src/studio/model/shot-life.ts"
 import { useHearing } from "./edit-panel.tsx"
 import { stageWord } from "./finish.tsx"
 import { Around } from "./people.tsx"
-import { Writing } from "./script-place.tsx"
+
 import { editParts, numberOf, second, shotsWith, worldOf, type Asset, type Episode, type Show } from "./show.ts"
 import { AssetPicture, Still } from "./stage-view.tsx"
 import { price, type useShow } from "./store.ts"

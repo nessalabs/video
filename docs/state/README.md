@@ -34,3 +34,5 @@ The parts, the timeline rules and the history are implemented. The agents' repli
 - [A shot's life](shot-life.md)
 - [Record a camera move](record-a-camera-move.md)
 - [Tabs and places](tabs-and-places.md)
+- [A box that tucks itself away](tuck-away.md)
+- [Write in lines](write-in-lines.md)

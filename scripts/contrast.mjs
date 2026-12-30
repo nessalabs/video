@@ -11,7 +11,7 @@ const ratio = (a, b) => {
   return (hi + 0.05) / (lo + 0.05)
 }
 const pairs = [
-  ...["ground", "lane", "raised", "field", "field-hover"].flatMap((on) => [["ink", on, 4.5], ["ink-quiet", on, 4.5]]),
+  ...["window", "ground", "lane", "raised", "field", "field-hover"].flatMap((on) => [["ink", on, 4.5], ["ink-quiet", on, 4.5]]),
   ...["ground", "lane", "raised"].flatMap((on) => [["problem", on, 4.5], ["edge", on, 3], ["focus", on, 3], ["now", on, 3]]),
   ["on-ink", "ink", 4.5], ["on-now", "now", 4.5],
   ...["picture", "voice", "music", "words"].flatMap((kind) => [[`on-${kind}`, kind, 4.5], ["ink", kind, 3], ["now", kind, 1.5]]),

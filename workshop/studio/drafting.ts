@@ -33,7 +33,7 @@ export function draftScenes(show: Show, text: string): Scene[] {
 
 export type Made = { kind: "Character" | AssetKind; name: string; what: string; look: Look; draws: Asset["draws"]; parts: Record<string, string>; sound?: Asset["sound"] }
 
-const plain: Look = { height: 1.72, build: 1, skin: "#c08d6c", hair: "short", hairColour: "#2b1f1a", beard: 0, wear: { top: "jumper", topColour: "#6c7276", legsColour: "#2b323c", shoesColour: "#2a211b", extras: [], scarfColour: "#a9682f" } }
+export const plain: Look = { height: 1.72, build: 1, skin: "#c08d6c", hair: "short", hairColour: "#2b1f1a", beard: 0, wear: { top: "jumper", topColour: "#6c7276", legsColour: "#2b323c", shoesColour: "#2a211b", extras: [], scarfColour: "#a9682f" } }
 const fresh: Made = { kind: "Prop", name: "", what: "", look: plain, draws: null, parts: {} }
 
 export function shapeLook(look: Look, text: string): Look {
@@ -100,7 +100,7 @@ export function shape(before: Made | null, text: string, show: Show): { made: Ma
   return { made: { ...now, kind, name, what: now.what || text, draws, parts }, says: draws ? (before ? "Changed. Keep going, or add it." : "Here is a first try. Tell me what is wrong with it.") : "I can’t draw that in this sample yet. A kettle, a boat, a lighthouse, a kitchen, a pier or a radio room will work." }
 }
 
-export const asCharacter = (made: Made, id: string): Character => ({ id, name: made.name, role: "Side", what: made.what, wants: "Not decided yet.", past: "Not written yet.", grows: "Not decided yet.", storyline: "No scenes yet", storylineFix: null, traits: [], beats: [], outfits: [{ id: `${id}-1`, name: "First look", from: "e1", wear: {} }] })
+export const asCharacter = (made: Made, id: string): Character => ({ id, name: made.name, role: "Side", what: made.what, wants: "", past: "", grows: "", storyline: "No scenes yet", storylineFix: null, traits: [], beats: [], outfits: [{ id: `${id}-1`, name: "First look", from: "e1", wear: {} }] })
 
 const partNames: Record<string, string> = { "kettle.colour": "Enamel", "boat.hull": "Hull", "lighthouse.light": "Light", "radio.walls": "Walls", "lamp.light": "Lamp light", "kitchen.walls": "Walls" }
 export const asAsset = (made: Made, id: string): Asset => ({ id, name: made.name, kind: made.kind as AssetKind, what: made.what, sets: [], draws: made.draws, parts: Object.entries(made.parts).map(([key, value]) => ({ key, name: partNames[key] ?? key, value })), versions: [], sound: made.sound })

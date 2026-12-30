@@ -1,10 +1,26 @@
-import { createContext, useContext, type ReactNode } from "react"
-import { PersonCard } from "../../src/index.ts"
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { portrait } from "../stage/engine.ts"
+import { Avatar, PersonCard, type AvatarProps } from "../../src/index.ts"
 import type { Kind } from "../../src/studio/model/places.ts"
-import { characterOf, firstName, scenesWith, type Show } from "./show.ts"
+import { characterOf, firstName, scenesWith, worldOf, type Show } from "./show.ts"
 
 export type Go = (kind: Kind, to?: { open?: string | null; section?: string | null; episode?: string; season?: string | null; inNewTab?: boolean; scene?: string; shot?: string; edit?: string }) => void
 export const Around = createContext<{ show: Show; go: Go }>({ show: null as never, go: () => {} })
+
+export function Face({ id, size }: { id: string; size?: AvatarProps["size"] }) {
+  const { show } = useContext(Around)
+  const [src, setSrc] = useState("")
+  const look = show.look[id]
+  const wide = size === "large"
+  useEffect(() => {
+    if (!look) return
+    const timer = setTimeout(() => setSrc(portrait(id, worldOf(show), undefined, wide ? [480, 336] : [96, 96], { distance: wide ? 1.7 : 1.35, zoom: wide ? 58 : 78, tilt: 0 })), 10)
+    return () => clearTimeout(timer)
+  }, [id, look, wide])
+  return <Avatar name={characterOf(show, id)?.name ?? "?"} src={src || undefined} size={size} />
+}
+
+export const lowered = (text: string) => text.replace(/^./, (letter) => letter.toLowerCase())
 
 export function Person({ id, children, onClick }: { id: string; children?: ReactNode; onClick?: () => void }) {
   const { show, go } = useContext(Around)
@@ -18,9 +34,10 @@ export function Person({ id, children, onClick }: { id: string; children?: React
       onClick={onClick}
       card={() => (
         <>
+          <Face id={id} size="large" />
           <p className="st-card-name"><b>{one.name}</b><span>{one.role}</span></p>
-          <p>{one.what}</p>
-          <p>Wants {one.wants[0]!.toLowerCase() + one.wants.slice(1)}</p>
+          {one.what && <p>{one.what}</p>}
+          {one.wants && <p>Wants {lowered(one.wants)}</p>}
           <p className="st-quiet">In {scenes} {scenes === 1 ? "scene" : "scenes"}</p>
         </>
       )}
@@ -30,5 +47,5 @@ export function Person({ id, children, onClick }: { id: string; children?: React
   )
 }
 
-export const personIn = (id: string, name: string) => <Person id={id}>{name}</Person>
-export const listed = (show: Show) => show.characters.map(({ id, name, role }) => ({ id, name, note: role }))
+export const personIn = (id: string, name: string) => <Person id={id}><Face id={id} size="small" /> {name}</Person>
+export const listed = (show: Show) => show.characters.map(({ id, name, role }) => ({ id, name, note: role, picture: <Face id={id} size="small" /> }))

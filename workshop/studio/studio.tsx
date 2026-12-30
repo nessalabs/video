@@ -1,6 +1,6 @@
-import { Bot, Box, ChevronDown, Clapperboard, Download, FileText, FolderClosed, Inbox, Moon, PanelLeft, Play, Plus, Redo2, Sparkles, Sun, Undo2, User, Users } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Button, IconButton, MentionBox, Menu, Select, SideList, TabStrip, type SideItem } from "../../src/index.ts"
+import { ArrowLeft, ArrowRight, Bot, Box, ChevronDown, Clapperboard, Download, FileText, FolderClosed, Inbox, Moon, PanelLeft, Play, Plus, Redo2, Sparkles, Sun, Undo2, User, Users } from "lucide-react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Button, IconButton, MentionBox, Menu, Select, SideList, TabStrip, type SideGroup, type SideItem } from "../../src/index.ts"
 import { desk as newDesk, here, needsEpisode, step, type Desk, type DeskEvent, type Kind, type Place } from "../../src/studio/model/places.ts"
 import { arrange, pageWidth } from "../../src/studio/model/room.ts"
 import { ExportDialog } from "../editor/export-dialog.tsx"
@@ -20,6 +20,7 @@ import { assetOf, characterOf, episodeOf, episodesOf, firstName, lengthOf, numbe
 import { useShow } from "./store.ts"
 import { useTalks } from "./talks.tsx"
 import { useRoom } from "./use.ts"
+import { blankScene, blankSeason, putScenes } from "./writing.ts"
 
 type Focused = { scene: string; shot: string | null; edit: Chosen | null }
 
@@ -31,9 +32,11 @@ function sectionsOf({ kind, episode }: Place, show: Show): readonly SideItem[] {
   if (kind === "season") return listed([["episodes", "Episodes"], ["story", "Story"], ["characters", "Characters"], ["assets", "Assets"]])
   if (kind === "character") return listed([["overview", "Overview"], ["story", "Story"], ["traits", "Traits"], ["looks", "Looks"], ["scenes", "Scenes"], ["consistency", "Consistency"]])
   if (kind === "asset") return listed([["clips", "Clips"], ["versions", "Versions"]])
-  if (kind === "script") return listed([["goal", "Goal"], ...(episodeOf(show, episode)?.scenes.length ? [["pacing", "Pacing"] as [string, string]] : []), ["script", "Script"], ...(episodeOf(show, episode)?.scenes ?? []).map((scene, i): [string, string] => [scene.id, `${i + 1}  ${scene.name}`])])
+  if (kind === "script") return listed([["goal", "Goal"], ...(episodeOf(show, episode)?.scenes.length ? [["pacing", "Pacing"] as [string, string]] : []), ["script", "Script"]])
   return []
 }
+const scenesOf = ({ kind, episode }: Place, show: Show) => (kind === "script" ? listed((episodeOf(show, episode)?.scenes ?? []).map((scene, i): [string, string] => [scene.id, `${i + 1}  ${scene.name || "Scene"}`])) : [])
+const pageOf = ({ kind, open, season, episode }: Place) => `${kind}-${open}-${needsEpisode(kind) ? episode : season}`
 
 const nameOf = (place: Place, show: Show) => {
   const episode = episodeOf(show, place.episode)
@@ -75,7 +78,9 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
   const [desk, setDesk] = useState(first.desk)
   const [focused, setFocused] = useState<Focused | null>(first.focused)
   const [sides, setSides] = useState<{ edit: boolean; other: boolean } | null>(null)
-  const [tucked, setTucked] = useState({ inbox: false, script: false })
+  const [moving, setMoving] = useState(false)
+  const [reading, setReading] = useState<string | null>(null)
+  const [named, setNamed] = useState<string | null>(null)
   const [agent, setAgent] = useState(false)
   const [latest, setLatest] = useState<"sides" | "agent">("sides")
   const [watching, setWatching] = useState(false)
@@ -85,17 +90,29 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
   const seasonsNow = useRef(seasons)
   seasonsNow.current = seasons
   const send = useCallback((event: DeskEvent) => setDesk((now) => step(now, event, seasonsNow.current)), [])
+  useEffect(() => send({ type: "changed" }), [seasons, send])
   const place = here(desk)
+  const tab = desk.tabs.find(({ id }) => id === desk.active)!
   const visited = useRef(new Set<number>())
   visited.current.add(desk.active)
 
   const editing = place.kind === "edit"
   const sections = sectionsOf(place, show)
-  const section = place.section ?? sections[0]?.id ?? null
+  const section = (place.kind === "script" ? reading : null) ?? place.section ?? sections[0]?.id ?? null
   const wanted = sides ?? { edit: false, other: room >= 720 }
+  const scenes = scenesOf(place, show)
   const shown = arrange(room, { sides: wanted[editing ? "edit" : "other"], sections: sections.length > 0, agent, latest })
   const page = watching ? room : pageWidth(room, shown)
-  const setSide = (on: boolean) => (setLatest("sides"), setSides({ ...wanted, [editing ? "edit" : "other"]: on }))
+  const setSide = (on: boolean, sliding = false) => {
+    setMoving(sliding)
+    setLatest("sides")
+    setSides({ ...wanted, [editing ? "edit" : "other"]: on })
+  }
+  useEffect(() => {
+    if (!moving) return
+    const timer = setTimeout(() => setMoving(false), 320)
+    return () => clearTimeout(timer)
+  }, [moving, shown.sides])
   const openAgent = (on: boolean) => (setLatest(on ? "agent" : "sides"), setAgent(on))
 
   const alone = useRef(false)
@@ -111,10 +128,7 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     if (!to) return
     pending.current = null
     setWatching(false)
-    if (to.kind !== "season" && to.inNewTab) send({ type: "go", kind: "inbox", inNewTab: true })
-    if (to.season !== undefined) send({ type: "season", season: to.season })
-    if (to.episode) send({ type: "episode", episode: to.episode })
-    send({ type: "go", kind: to.kind, open: to.open, section: to.section, inNewTab: to.kind === "season" && to.inNewTab })
+    send({ type: "go", kind: to.kind, season: to.season, episode: to.episode, open: to.open, section: to.section, inNewTab: to.inNewTab })
     setFocused(to.scene ? { scene: to.scene, shot: to.shot ?? null, edit: null } : null)
     if (alone.current) {
       setSides({ edit: false, other: false })
@@ -126,10 +140,38 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     const hash = write(place, editing ? (focused?.scene ?? null) : null)
     if (location.hash !== hash) history.replaceState(null, "", hash)
   }, [place, focused, editing])
-  useEffect(() => {
-    if (place.kind !== "script" || !place.section) return
-    document.querySelector(`.st-place:not([hidden]) [id="${CSS.escape(place.section)}"]`)?.scrollIntoView({ block: "start" })
-  }, [place])
+  const moves = useRef<"back" | "forward" | null>(null)
+  const seen = useRef(new Map<string, number>())
+  const showing = `${desk.active} ${pageOf(place)}`
+  const shownBefore = useRef(showing)
+  const jumped = useRef(0)
+  const scrolled = (id: number, at: Place, scroller: HTMLElement) => {
+    seen.current.set(`${id} ${pageOf(at)}`, scroller.scrollTop)
+    if (at.kind !== "script" || id !== desk.active || performance.now() - jumped.current < 200) return
+    const top = scroller.getBoundingClientRect().top + 90
+    const passed = [...sections, ...scenes].filter((one) => (scroller.querySelector(`[id="${CSS.escape(one.id)}"]`)?.getBoundingClientRect().top ?? Infinity) <= top)
+    setReading(passed[passed.length - 1]?.id ?? "goal")
+  }
+  useLayoutEffect(() => {
+    const scroller = document.querySelector<HTMLElement>(".st-place:not([hidden])")
+    const elsewhere = shownBefore.current !== showing
+    const sameTab = shownBefore.current.split(" ")[0] === `${desk.active}`
+    setReading(null)
+    jumped.current = performance.now()
+    const kept = moves.current ? seen.current.get(showing) : undefined
+    shownBefore.current = showing
+    moves.current = null
+    if (!scroller) return
+    if (elsewhere && kept !== undefined) scroller.scrollTop = kept
+    else if (place.kind === "script" && place.section) scroller.querySelector(`[id="${CSS.escape(place.section)}"]`)?.scrollIntoView({ block: "start" })
+    else if (elsewhere && sameTab) scroller.scrollTop = 0
+  }, [place, showing])
+  const travel = (type: "back" | "forward") => {
+    moves.current = type
+    setWatching(false)
+    setFocused(null)
+    send({ type })
+  }
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return
@@ -139,6 +181,9 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
       } else if (event.key === "\\" && !focused) {
         event.preventDefault()
         setSide(!shown.sides)
+      } else if ((event.key === "[" || event.key === "]") && !focused) {
+        event.preventDefault()
+        travel(event.key === "[" ? "back" : "forward")
       } else if (event.key === "z" && !editing && !(event.target as HTMLElement).closest?.("input, textarea")) {
         event.preventDefault()
         store.undo()
@@ -175,7 +220,7 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     const mine = episodeOf(show, at.episode)
     const scope = mine ? [mine] : at.season ? season.episodes : undefined
     const part = at.section ?? sectionsOf(at, show)[0]?.id ?? ""
-    if (at.kind === "inbox") return <InboxPlace store={store} episode={mine} tucked={tucked.inbox} onTuck={(inbox) => setTucked((now) => ({ ...now, inbox }))} />
+    if (at.kind === "inbox") return <InboxPlace store={store} episode={mine} />
     if (at.kind === "create") return <CreatePlace store={store} />
     if (at.kind === "season") return <SeasonPlace store={store} season={season} section={part} />
     if (at.kind === "characters") return <CharactersPlace show={show} episodes={scope} />
@@ -189,74 +234,90 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
       return asset ? <AssetPlace store={store} asset={asset} section={part} /> : <AssetsPlace show={show} episodes={scope} />
     }
     if (!mine) return null
-    if (at.kind === "script" || !mine.scenes.length) return <ScriptPlace store={store} episode={mine} tucked={tucked.script} onTuck={(script) => setTucked((now) => ({ ...now, script }))} />
+    if (at.kind === "script" || !mine.scenes.length) return <ScriptPlace store={store} episode={mine} asked={active ? named : null} onAsked={() => setNamed(null)} />
     return <EditPlace store={store} episode={mine} busy={!active || !!focused} watching={active && watching} onWatching={setWatching} onOpen={(scene, shot, edit) => setFocused({ scene, shot, edit: edit ?? null })} />
   }
+
+  const newScene = () => {
+    if (!episode) return
+    const scene = blankScene(episode, null)
+    store.change("new scene", (all) => putScenes(all, episode.id, null, [scene]))
+    setNamed(scene.id)
+    if (alone.current) setSides({ edit: false, other: false })
+  }
+  const newSeason = () => {
+    const season = blankSeason(show.seasons.length + 1)
+    store.change("new season", (all) => ({ ...all, seasons: [...all.seasons, season] }))
+    go("season", { season: season.id, section: "story" })
+  }
+  const project: readonly SideGroup[] = [
+    { items: [{ id: "inbox", name: "Inbox", icon: icons.inbox }, { id: "characters", name: "Characters", icon: icons.characters }, { id: "assets", name: "Assets", icon: icons.assets }] },
+    { name: "Seasons", add: { name: "New season", onAdd: newSeason }, items: show.seasons.map(({ id, name }) => ({ id: `season:${id}`, name, icon: icons.season })) },
+  ]
+  const within: readonly SideGroup[] = [{ items: sections }, ...(place.kind === "script" ? [{ name: "Scenes", add: { name: "New scene", onAdd: newScene }, items: scenes }] : [])]
+  const sidesOpen = shown.sides && !watching
+  const sectionsOpen = shown.sections && !watching
 
   if (asking) return <Begin onBegin={(text) => begin(newProject(text))} onBack={() => setAsking(false)} />
   return (
     <Around.Provider value={around}>
-      <div className="cr-root st body" ref={box}>
-        <header className="st-top">
-          <IconButton name={shown.sides ? "Hide sidebars" : "Show sidebars"} keys="⌘\" aria-expanded={shown.sides} onClick={() => setSide(!shown.sides)}><PanelLeft aria-hidden /></IconButton>
-          <TabStrip label="Tabs" tabs={desk.tabs.map(({ id, place: at }) => ({ id: `${id}`, name: nameOf(at, show), icon: icons[at.kind] }))} active={`${desk.active}`} onPick={(id) => (setWatching(false), send({ type: "pick", tab: Number(id) }))} onClose={(id) => send({ type: "close", tab: Number(id) })} onNew={() => send({ type: "new" })} />
-          <span className="st-gap" />
-          <Button className="st-agent-button" icon={<Bot aria-hidden />} aria-expanded={shown.agent} onClick={() => openAgent(!shown.agent)}>Agent</Button>
-        </header>
-        <div className="st-body" data-alone={(shown.alone && !watching) || undefined}>
-          {shown.sides && !watching && (
-            <div className="st-sides">
-              <aside className="st-side">
-                <Menu
-                  items={[
-                    { name: "New series", icon: <Plus />, onSelect: () => setAsking(true) },
-                    ...(others.length ? ["divider" as const, ...others.map((one) => ({ name: one.name, onSelect: () => begin(one) }))] : []),
-                    "divider",
-                    { name: dark ? "Light" : "Dark", icon: dark ? <Sun /> : <Moon />, onSelect: () => onDark(!dark) },
-                    { name: "Components", onSelect: onComponents },
-                  ]}
-                >
-                  <button type="button" className="st-project label">{show.name}<ChevronDown aria-hidden /></button>
-                </Menu>
-                <SideList
-                  label="Project"
-                  current={place.kind === "season" || needsEpisode(place.kind) ? `season:${place.season}` : place.kind === "character" ? "characters" : place.kind === "asset" ? "assets" : place.kind}
-                  onPick={pick}
-                  groups={[
-                    { items: [{ id: "inbox", name: "Inbox", icon: icons.inbox }, { id: "characters", name: "Characters", icon: icons.characters }, { id: "assets", name: "Assets", icon: icons.assets }] },
-                    { name: "Seasons", items: show.seasons.map(({ id, name }) => ({ id: `season:${id}`, name, icon: icons.season })) },
-                  ]}
-                />
-              </aside>
-              {shown.sections && <aside className="st-side" data-second><h2 className="label">{nameOf(place, show)}</h2><SideList label={`${nameOf(place, show)} sections`} current={section} onPick={(id) => send({ type: "section", section: id })} groups={[{ items: sections }]} /></aside>}
+      <div className="cr-root st body" ref={box} data-open={sidesOpen || undefined} data-alone={(shown.alone && !watching && (shown.sides ? "sides" : "agent")) || undefined} data-moving={moving || undefined}>
+        <div className="st-nav">
+          <IconButton name={shown.sides ? "Hide sidebar" : "Show sidebar"} keys="⌘\" aria-expanded={shown.sides} onClick={() => setSide(!shown.sides, true)}><PanelLeft aria-hidden /></IconButton>
+          <IconButton name="Back" keys="⌘[" disabled={!tab.back.length} onClick={() => travel("back")}><ArrowLeft aria-hidden /></IconButton>
+          <IconButton name="Forward" keys="⌘]" disabled={!tab.ahead.length} onClick={() => travel("forward")}><ArrowRight aria-hidden /></IconButton>
+        </div>
+        <div className="st-sides" inert={!sidesOpen}>
+          <aside className="st-side" aria-label="Sidebar">
+            <Menu
+              items={[
+                { name: "New series", icon: <Plus />, onSelect: () => setAsking(true) },
+                ...(others.length ? ["divider" as const, ...others.map((one) => ({ name: one.name, onSelect: () => begin(one) }))] : []),
+                "divider",
+                { name: dark ? "Light" : "Dark", icon: dark ? <Sun /> : <Moon />, onSelect: () => onDark(!dark) },
+                { name: "Components", onSelect: onComponents },
+              ]}
+            >
+              <button type="button" className="st-project label">{show.name}<ChevronDown aria-hidden /></button>
+            </Menu>
+            <SideList label="Project" current={place.kind === "season" || needsEpisode(place.kind) ? `season:${place.season}` : place.kind === "character" ? "characters" : place.kind === "asset" ? "assets" : place.kind} onPick={pick} groups={project} />
+          </aside>
+        </div>
+        <div className="st-right">
+          <header className="st-top">
+            <TabStrip label="Tabs" tabs={desk.tabs.map(({ id, place: at }) => ({ id: `${id}`, name: nameOf(at, show), icon: icons[at.kind] }))} active={`${desk.active}`} onPick={(id) => (setWatching(false), send({ type: "pick", tab: Number(id) }))} onClose={(id) => send({ type: "close", tab: Number(id) })} onNew={() => send({ type: "new" })} />
+            <span className="st-gap" />
+            <Button className="st-agent-button" icon={<Bot aria-hidden />} aria-expanded={shown.agent} onClick={() => openAgent(!shown.agent)}>Agent</Button>
+          </header>
+          <div className="st-body">
+            {sections.length > 0 && !editing && <aside className="st-within" inert={!sectionsOpen} data-open={sectionsOpen || undefined}><div><h2 className="label">{nameOf(place, show)}</h2><SideList label={`${nameOf(place, show)} sections`} current={section} onPick={(id) => send({ type: "section", section: id })} groups={within} /></div></aside>}
+            <div className="st-main">
+              {filters && !watching && (
+                <div className="st-bar">
+                  <Select look="bare" label="Season" value={place.season ?? "all"} options={[...(seesAll ? [{ value: "all", name: "All seasons" }] : []), ...show.seasons.map(({ id, name }) => ({ value: id, name }))]} onChange={(id) => send({ type: "season", season: id === "all" ? null : id })} />
+                  {place.kind !== "season" && place.season && <Select look="bare" label="Episode" value={place.episode ?? "all"} options={[...(seesAll ? [{ value: "all", name: "All episodes" }] : []), ...(seasonOf(show, place.season)?.episodes ?? []).map((one, i) => ({ value: one.id, name: `${i + 1}  ${one.title}` }))]} onChange={(id) => (setFocused(null), send({ type: "episode", episode: id === "all" ? null : id }))} />}
+                  {(inEpisode || place.kind === "season") && <Select look="bare" label="Page" value={place.kind} options={place.kind === "season" ? [{ value: "season", name: "Overview" }, ...pages.slice(0, 2)] : pages} onChange={(kind) => kind !== place.kind && go(kind as Page)} />}
+                  <span className="st-gap" />
+                  <IconButton name={store.last ? `Undo ${store.last}` : "Undo"} keys="⌘Z" disabled={!store.last} onClick={store.undo}><Undo2 aria-hidden /></IconButton>
+                  <IconButton name={store.next ? `Redo ${store.next}` : "Redo"} keys="⇧⌘Z" disabled={!store.next} onClick={store.redo}><Redo2 aria-hidden /></IconButton>
+                  {editing && !!episode?.scenes.length && (
+                    <>
+                      <IconButton name="Watch" onClick={() => setWatching(true)}><Play aria-hidden /></IconButton>
+                      <ExportDialog name={episode.title} trigger={<Button aria-label="Export" icon={<Download aria-hidden />}>{page < 640 ? null : "Export"}</Button>} length={lengthOf(episode.scenes.flatMap(({ shots }) => shots)) / second} />
+                    </>
+                  )}
+                </div>
+              )}
+              {watching && <Button className="st-watch-end" onClick={() => setWatching(false)}>Done</Button>}
+              {!shown.sections && !editing && sections.length > 0 && <nav className="st-sections" aria-label="Sections">{[...sections, ...scenes].map((one) => <button key={one.id} type="button" className="body" aria-current={one.id === section ? "page" : undefined} onClick={() => send({ type: "section", section: one.id })}>{one.name}</button>)}</nav>}
+              {desk.tabs.filter(({ id }) => visited.current.has(id)).map((tab) => (
+                <div key={tab.id} className="st-place" hidden={tab.id !== desk.active} onScroll={(event) => event.target === event.currentTarget && scrolled(tab.id, tab.place, event.currentTarget)}>
+                  <PlaceKey key={pageOf(tab.place)}>{draw(tab.place, tab.id === desk.active)}</PlaceKey>
+                </div>
+              ))}
             </div>
-          )}
-          <div className="st-main">
-            {filters && !watching && (
-              <div className="st-bar">
-                <Select look="bare" label="Season" value={place.season ?? "all"} options={[...(seesAll ? [{ value: "all", name: "All seasons" }] : []), ...show.seasons.map(({ id, name }) => ({ value: id, name }))]} onChange={(id) => send({ type: "season", season: id === "all" ? null : id })} />
-                {place.kind !== "season" && place.season && <Select look="bare" label="Episode" value={place.episode ?? "all"} options={[...(seesAll ? [{ value: "all", name: "All episodes" }] : []), ...(seasonOf(show, place.season)?.episodes ?? []).map((one, i) => ({ value: one.id, name: `${i + 1}  ${one.title}` }))]} onChange={(id) => (setFocused(null), send({ type: "episode", episode: id === "all" ? null : id }))} />}
-                {(inEpisode || place.kind === "season") && <Select look="bare" label="Page" value={place.kind} options={place.kind === "season" ? [{ value: "season", name: "Overview" }, ...pages.slice(0, 2)] : pages} onChange={(kind) => kind !== place.kind && go(kind as Page)} />}
-                <span className="st-gap" />
-                <IconButton name={store.last ? `Undo ${store.last}` : "Undo"} keys="⌘Z" disabled={!store.last} onClick={store.undo}><Undo2 aria-hidden /></IconButton>
-                <IconButton name={store.next ? `Redo ${store.next}` : "Redo"} keys="⇧⌘Z" disabled={!store.next} onClick={store.redo}><Redo2 aria-hidden /></IconButton>
-                {editing && !!episode?.scenes.length && (
-                  <>
-                    <IconButton name="Watch" onClick={() => setWatching(true)}><Play aria-hidden /></IconButton>
-                    <ExportDialog name={episode.title} trigger={<Button aria-label="Export" icon={<Download aria-hidden />}>{page < 640 ? null : "Export"}</Button>} length={lengthOf(episode.scenes.flatMap(({ shots }) => shots)) / second} />
-                  </>
-                )}
-              </div>
-            )}
-            {watching && <Button className="st-watch-end" onClick={() => setWatching(false)}>Done</Button>}
-            {!shown.sections && !editing && sections.length > 0 && <nav className="st-sections" aria-label="Sections">{sections.map((one) => <button key={one.id} type="button" className="body" aria-current={one.id === section ? "page" : undefined} onClick={() => send({ type: "section", section: one.id })}>{one.name}</button>)}</nav>}
-            {desk.tabs.filter(({ id }) => visited.current.has(id)).map((tab) => (
-              <div key={tab.id} className="st-place" hidden={tab.id !== desk.active}>
-                <PlaceKey key={`${tab.place.kind}-${tab.place.open}-${needsEpisode(tab.place.kind) ? tab.place.episode : tab.place.season}`}>{draw(tab.place, tab.id === desk.active)}</PlaceKey>
-              </div>
-            ))}
+            {shown.agent && !watching && <AgentPanel store={store} episode={episode ?? seasonOf(show, place.season)?.episodes[0]} onClose={() => openAgent(false)} />}
           </div>
-          {shown.agent && !watching && <AgentPanel store={store} episode={episode ?? seasonOf(show, place.season)?.episodes[0]} onClose={() => openAgent(false)} />}
         </div>
         {scene && home && <SceneWindow key={scene.id} store={store} talks={talks} episode={home} scene={scene} startShot={focused!.shot} startEdit={focused!.edit} onScene={(id) => setFocused({ scene: id, shot: null, edit: null })} onClose={() => setFocused(null)} />}
       </div>

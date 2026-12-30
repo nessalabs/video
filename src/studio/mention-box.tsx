@@ -1,8 +1,8 @@
 import { ArrowUp } from "lucide-react"
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from "react"
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react"
 import { IconButton } from "../controls/button.tsx"
 
-export type Person = { id: string; name: string; note?: string }
+export type Person = { id: string; name: string; note?: string; picture?: ReactNode }
 export type MentionBoxProps = { label: string; value: string; onChange: (value: string) => void; onSend: (text: string) => void; people: readonly Person[]; placeholder?: string; ref?: Ref<HTMLTextAreaElement> }
 
 const asked = /(^|\s)@([\p{L}\p{N}]*)$/u
@@ -69,6 +69,7 @@ export function MentionBox({ label, value, onChange, onSend, people, placeholder
         <div className="cr-mention-list cr-float body" role="listbox" id={listId} aria-label="People">
           {found.map((person, i) => (
             <div key={person.id} role="option" id={`${listId}-${i}`} aria-selected={i === picked} className="cr-menu-item" data-highlighted={i === picked || undefined} onPointerDown={(event) => (event.preventDefault(), take(person))} onPointerMove={() => setAt(i)}>
+              {person.picture}
               <span>{person.name}</span>
               {person.note && <span className="cr-note small">{person.note}</span>}
             </div>

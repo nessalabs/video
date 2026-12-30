@@ -1,10 +1,10 @@
 import { Plus, X } from "lucide-react"
 import { useContext, useMemo, useState } from "react"
-import { Button, IconButton, MentionBox, RowList, Select, Slider } from "../../src/index.ts"
+import { Button, IconButton, MentionBox, RowList, Select, Slider, Writing } from "../../src/index.ts"
 import { dress } from "./agent.ts"
 import { shapeLook } from "./drafting.ts"
 import { Around, listed } from "./people.tsx"
-import { Writing } from "./script-place.tsx"
+
 import { editCharacter, episodeOf, firstName, inEpisode, label, newId, numberOf, scenesWith, type Character, type Episode, type Show } from "./show.ts"
 import { Portrait } from "./stage-view.tsx"
 import type { useShow } from "./store.ts"
@@ -54,7 +54,7 @@ export function CharacterPlace({ store, one, section }: { store: ReturnType<type
   const write = (key: "what" | "wants" | "past" | "grows", name: string) => (
     <>
       <h2 className="heading">{name}</h2>
-      <Writing label={name} value={one[key]} onChange={(event) => set(name.toLowerCase(), (now) => ({ ...now, [key]: event.target.value }))} onBlur={settle} />
+      <Writing label={name} value={one[key]} placeholder="Not written yet" onChange={(event) => set(name.toLowerCase(), (now) => ({ ...now, [key]: event.target.value }))} onBlur={settle} />
     </>
   )
   const where = (episode: string) => {
