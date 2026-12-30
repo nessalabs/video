@@ -29,6 +29,7 @@
 .cr-row-name button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; }
 .cr-row[data-opens] .cr-row-name button::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-control); }
 .cr-row-value { color: var(--ink-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-row-value > button:not(.cr-select) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .cr-row-value > :where(button, .cr-select) { position: relative; z-index: 1; }
 .cr-row-actions { position: absolute; z-index: 1; right: 6px; display: flex; gap: var(--space-2); opacity: 0; background: var(--lane); border-radius: var(--radius-control); }
 .cr-row:focus-within .cr-row-actions { opacity: 1; }
@@ -42,6 +43,18 @@
 .cr-mention .cr-button { border-radius: 50%; }
 .cr-mention-list { position: absolute; left: 0; bottom: calc(100% + 6px); min-width: 200px; padding: var(--space-2); }
 .cr-mention-list .cr-note { margin-left: auto; padding-left: var(--space-5); }
+.cr-floating { position: sticky; z-index: 4; bottom: 0; display: flex; justify-content: center; padding: var(--space-3) var(--space-5) var(--space-5); pointer-events: none; }
+.cr-floating[data-tucked] { justify-content: flex-end; }
+.cr-floating > * { pointer-events: auto; background: var(--raised); box-shadow: var(--shadow-float); transition: opacity var(--motion-float) var(--motion-ease), transform var(--motion-float) var(--motion-ease); }
+.cr-floating-box { display: flex; align-items: flex-end; width: min(640px, 100%); padding: var(--space-2); border-radius: 22px; transform-origin: right center; }
+.cr-floating-box > .cr-mention { flex: 1; min-width: 0; background: none; }
+.cr-floating-box > .cr-button { margin: 0 var(--space-1) var(--space-2) 0; border-radius: 50%; }
+.cr-floating-box:has(textarea:focus-visible) { box-shadow: 0 0 0 1px var(--focus), var(--shadow-float); }
+.cr-floating-box .cr-mention:has(textarea:focus-visible) { box-shadow: none; }
+.cr-floating > .cr-floating-open { width: 44px; height: 44px; border-radius: 50%; }
+@media (hover: hover) { .cr-floating > .cr-floating-open:hover { background: var(--field); } }
+@starting-style { .cr-floating-box { opacity: 0; transform: translateX(16px) scale(0.96); } .cr-floating > .cr-floating-open { opacity: 0; transform: scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .cr-floating > * { transition: none; } }
 
 .cr-chat { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; font-family: var(--font-sans); }
 .cr-chat-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: var(--field-hover) transparent; }

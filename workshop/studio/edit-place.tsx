@@ -27,6 +27,9 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
   const [tall, setTall] = useState(330)
   const [listWidth, setListWidth] = useState(264)
   const small = room < 700
+  const listed = room >= 560
+  const widest = Math.max(200, Math.min(400, Math.round(room * 0.34)))
+  const list = Math.min(listWidth, widest)
   const fit = Math.max(0.3, (room - (small ? 44 : 168) - 150) / length)
   const pixels = zoom ?? fit
   const strips = useStrips(shots, show)
@@ -117,9 +120,9 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
       </div>
     )
   return (
-    <div className="st-edit" ref={box} data-small={small || undefined}>
+    <div className="st-edit" ref={box}>
       <div className="st-edit-top">
-        <aside className="st-list" style={small ? undefined : { width: listWidth }}>
+        {listed && <aside className="st-list" style={{ width: list }}>
           <SceneList
             scenes={episode.scenes.map((scene, i) => ({ id: scene.id, number: i + 1, name: scene.name, value: sceneSays(scene), shots: all.filter((one) => one.scene === scene).map(({ shot, label }) => ({ id: shot.id, label, name: shot.what, value: stageWord(shot, scene) === sceneSays(scene) ? undefined : stageWord(shot, scene) })) }))}
             current={here?.shot.id ?? null}
@@ -128,8 +131,8 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
             onHover={setOver}
             menuFor={menuFor}
           />
-        </aside>
-        {!small && <Divider label="Scene list width" direction="across" grows={1} size={listWidth} min={200} max={400} normal={264} onSize={setListWidth} />}
+        </aside>}
+        {listed && <Divider label="Scene list width" direction="across" grows={1} size={list} min={200} max={widest} normal={Math.min(264, widest)} onSize={setListWidth} />}
         <main className="st-view">
           {picture}
           <div className="st-under">{transport}</div>

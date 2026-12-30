@@ -9,6 +9,8 @@ sourceRevision: "4ad576f6131098ee32ae2625cddcc65ad2258d45"
 sources:
   - src/studio/model/places.ts
   - src/studio/model/places.test.ts
+  - src/studio/model/room.ts
+  - src/studio/model/room.test.ts
   - workshop/studio/studio.tsx
 diagramLinks: {}
 ---
@@ -38,6 +40,24 @@ stateDiagram-v2
 - Edit and Script always have an episode. With none chosen they take the season's first, and in an empty season they show the season.
 - A person or asset page always has someone or something open.
 
+## What fits beside a page
+
+`arrange(room, wanted)` in `room.ts` decides which panels show. A panel never covers part of a page: it stands beside it while the page keeps 400 pixels, or takes its place.
+
+```mermaid
+stateDiagram-v2
+  Everything --> NoSections: too narrow
+  NoSections --> OnePanel: still too narrow
+  OnePanel --> InItsPlace: no room beside the page
+  InItsPlace --> OnePanel: wider
+  OnePanel --> NoSections: wider
+  NoSections --> Everything: wider
+```
+
+- The open thing's sections go first. They move into a row above the page.
+- When the sidebar and the agent cannot both stay, the one opened last is shown. Closing it brings the other back.
+- Where a panel takes the page's place, picking something closes it.
+
 ## Verification
 
-`places.test.ts` walks every arrangement of up to three tabs breadth-first, checks these rules, and requires the search to notice each one broken. `scripts/interactions.mjs` opens tabs, changes season and episode, and comes back in Chromium.
+`places.test.ts` walks every arrangement of up to three tabs breadth-first, checks these rules, and requires the search to notice each one broken. `room.test.ts` does the same for every width from 280 to 1600 pixels. `scripts/interactions.mjs` opens tabs, changes season and episode, and comes back in Chromium.

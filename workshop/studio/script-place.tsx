@@ -1,5 +1,5 @@
-import { useContext, useRef, useState, type TextareaHTMLAttributes } from "react"
-import { Button, MentionBox, Pacing, Select } from "../../src/index.ts"
+import { useContext, useEffect, useRef, useState, type TextareaHTMLAttributes } from "react"
+import { Button, FloatingBox, MentionBox, Pacing, Select } from "../../src/index.ts"
 import { setShot } from "./clips.ts"
 import { draftScenes } from "./drafting.ts"
 import { sceneSays } from "./finish.tsx"
@@ -9,12 +9,12 @@ import type { useShow } from "./store.ts"
 
 export const Writing = ({ label, className = "", ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) => <textarea className={`st-writing ${className}`} aria-label={label} rows={1} spellCheck={false} {...rest} />
 
-export function ScriptPlace({ store, episode }: { store: ReturnType<typeof useShow>; episode: Episode }) {
+export function ScriptPlace({ store, episode, tucked, onTuck }: { store: ReturnType<typeof useShow>; episode: Episode; tucked: boolean; onTuck: (tucked: boolean) => void }) {
   const { show, change, settle } = store
   const { go } = useContext(Around)
   const [only, setOnly] = useState("everyone")
   const [draft, setDraft] = useState("")
-  const page = useRef<HTMLElement>(null)
+  const page = useRef<HTMLDivElement>(null)
   const cast = inEpisode(episode)
   const wanted = cast.includes(only) ? only : null
   const set = (name: string, edit: (now: Episode) => Episode) => change(name, (all) => editEpisode(all, episode.id, edit), `${episode.id}:${name}`)
@@ -22,9 +22,18 @@ export function ScriptPlace({ store, episode }: { store: ReturnType<typeof useSh
   const send = (text: string) => {
     change("draft", (all) => editEpisode(all, episode.id, (now) => ({ ...now, scenes: [...now.scenes, ...draftScenes(show, text)] })))
     setDraft("")
+    setOnly("everyone")
+    added.current = true
   }
+  const added = useRef(false)
+  const last = episode.scenes[episode.scenes.length - 1]?.id
+  useEffect(() => {
+    if (added.current) page.current?.parentElement?.scrollTo({ top: page.current.scrollHeight })
+    added.current = false
+  }, [last])
   return (
-    <article className="st-page st-script" ref={page}>
+    <div className="st-floats" ref={page}>
+      <article className="st-page st-script">
       <header className="st-title">
         <h1 className="title">{numberOf(show, episode.id)}  {episode.title}</h1>
         <Writing label="Theme" value={episode.theme} onChange={(event) => set("theme", (now) => ({ ...now, theme: event.target.value }))} onBlur={settle} />
@@ -72,13 +81,12 @@ export function ScriptPlace({ store, episode }: { store: ReturnType<typeof useSh
             })}
           </section>
         ))}
-        {!wanted && (
-          <div className="st-next">
-            <MentionBox label="What happens next" value={draft} onChange={setDraft} onSend={send} people={listed(show)} placeholder={episode.scenes.length ? "What happens next" : "Say what happens. One sentence is one scene."} />
-            {!episode.scenes.length && episode.happens.length > 0 && <Button onClick={() => send(episode.happens.join(" "))}>Draft it from what happens</Button>}
-          </div>
-        )}
+        {!episode.scenes.length && episode.happens.length > 0 && <Button onClick={() => send(episode.happens.join(" "))}>Draft it from what happens</Button>}
       </section>
     </article>
+      <FloatingBox name="What happens next" tucked={tucked} onTuck={onTuck}>
+        <MentionBox label="What happens next" value={draft} onChange={setDraft} onSend={send} people={listed(show)} placeholder={episode.scenes.length ? "What happens next" : "Say what happens. One sentence is one scene."} />
+      </FloatingBox>
+    </div>
   )
 }

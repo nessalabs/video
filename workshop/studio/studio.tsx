@@ -2,6 +2,7 @@ import { Bot, Box, ChevronDown, Clapperboard, Download, FileText, FolderClosed, 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Button, IconButton, MentionBox, Menu, Select, SideList, TabStrip, type SideItem } from "../../src/index.ts"
 import { desk as newDesk, here, needsEpisode, step, type Desk, type DeskEvent, type Kind, type Place } from "../../src/studio/model/places.ts"
+import { arrange, pageWidth } from "../../src/studio/model/room.ts"
 import { ExportDialog } from "../editor/export-dialog.tsx"
 import { AgentPanel } from "./agent-panel.tsx"
 import { AssetPlace, AssetsPlace } from "./asset-places.tsx"
@@ -74,7 +75,9 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
   const [desk, setDesk] = useState(first.desk)
   const [focused, setFocused] = useState<Focused | null>(first.focused)
   const [sides, setSides] = useState<{ edit: boolean; other: boolean } | null>(null)
+  const [tucked, setTucked] = useState({ inbox: false, script: false })
   const [agent, setAgent] = useState(false)
+  const [latest, setLatest] = useState<"sides" | "agent">("sides")
   const [watching, setWatching] = useState(false)
   const [asking, setAsking] = useState(false)
   const [others, setOthers] = useState<readonly Show[]>([])
@@ -86,13 +89,17 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
   const visited = useRef(new Set<number>())
   visited.current.add(desk.active)
 
-  const narrow = room < 900
   const editing = place.kind === "edit"
-  const side = (sides ?? { edit: false, other: !narrow })[editing ? "edit" : "other"]
-  const toggle = () => setSides((now) => ({ ...(now ?? { edit: false, other: !narrow }), [editing ? "edit" : "other"]: !side }))
   const sections = sectionsOf(place, show)
   const section = place.section ?? sections[0]?.id ?? null
+  const wanted = sides ?? { edit: false, other: room >= 720 }
+  const shown = arrange(room, { sides: wanted[editing ? "edit" : "other"], sections: sections.length > 0, agent, latest })
+  const page = watching ? room : pageWidth(room, shown)
+  const setSide = (on: boolean) => (setLatest("sides"), setSides({ ...wanted, [editing ? "edit" : "other"]: on }))
+  const openAgent = (on: boolean) => (setLatest(on ? "agent" : "sides"), setAgent(on))
 
+  const alone = useRef(false)
+  alone.current = shown.alone
   const pending = useRef<Parameters<Go>[1] & { kind: Kind } | null>(null)
   const [asked, setAsked] = useState(0)
   const go = useCallback<Go>((kind, to = {}) => {
@@ -109,8 +116,11 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     if (to.episode) send({ type: "episode", episode: to.episode })
     send({ type: "go", kind: to.kind, open: to.open, section: to.section, inNewTab: to.kind === "season" && to.inNewTab })
     setFocused(to.scene ? { scene: to.scene, shot: to.shot ?? null, edit: null } : null)
-    if (narrow) setSides((now) => now && { ...now, other: false })
-  }, [asked, send, narrow])
+    if (alone.current) {
+      setSides({ edit: false, other: false })
+      setAgent(false)
+    }
+  }, [asked, send])
 
   useEffect(() => {
     const hash = write(place, editing ? (focused?.scene ?? null) : null)
@@ -125,10 +135,10 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return
       if (event.key === "l" && !focused) {
         event.preventDefault()
-        setAgent((now) => !now)
+        openAgent(!shown.agent)
       } else if (event.key === "\\" && !focused) {
         event.preventDefault()
-        toggle()
+        setSide(!shown.sides)
       } else if (event.key === "z" && !editing && !(event.target as HTMLElement).closest?.("input, textarea")) {
         event.preventDefault()
         store.undo()
@@ -165,7 +175,7 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
     const mine = episodeOf(show, at.episode)
     const scope = mine ? [mine] : at.season ? season.episodes : undefined
     const part = at.section ?? sectionsOf(at, show)[0]?.id ?? ""
-    if (at.kind === "inbox") return <InboxPlace store={store} episode={mine} />
+    if (at.kind === "inbox") return <InboxPlace store={store} episode={mine} tucked={tucked.inbox} onTuck={(inbox) => setTucked((now) => ({ ...now, inbox }))} />
     if (at.kind === "create") return <CreatePlace store={store} />
     if (at.kind === "season") return <SeasonPlace store={store} season={season} section={part} />
     if (at.kind === "characters") return <CharactersPlace show={show} episodes={scope} />
@@ -179,22 +189,22 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
       return asset ? <AssetPlace store={store} asset={asset} section={part} /> : <AssetsPlace show={show} episodes={scope} />
     }
     if (!mine) return null
-    if (at.kind === "script" || !mine.scenes.length) return <ScriptPlace store={store} episode={mine} />
+    if (at.kind === "script" || !mine.scenes.length) return <ScriptPlace store={store} episode={mine} tucked={tucked.script} onTuck={(script) => setTucked((now) => ({ ...now, script }))} />
     return <EditPlace store={store} episode={mine} busy={!active || !!focused} watching={active && watching} onWatching={setWatching} onOpen={(scene, shot, edit) => setFocused({ scene, shot, edit: edit ?? null })} />
   }
 
   if (asking) return <Begin onBegin={(text) => begin(newProject(text))} onBack={() => setAsking(false)} />
   return (
     <Around.Provider value={around}>
-      <div className="cr-root st body" ref={box} data-narrow={narrow || undefined}>
+      <div className="cr-root st body" ref={box}>
         <header className="st-top">
-          <IconButton name={side ? "Hide sidebars" : "Show sidebars"} keys="⌘\" aria-expanded={side} onClick={toggle}><PanelLeft aria-hidden /></IconButton>
+          <IconButton name={shown.sides ? "Hide sidebars" : "Show sidebars"} keys="⌘\" aria-expanded={shown.sides} onClick={() => setSide(!shown.sides)}><PanelLeft aria-hidden /></IconButton>
           <TabStrip label="Tabs" tabs={desk.tabs.map(({ id, place: at }) => ({ id: `${id}`, name: nameOf(at, show), icon: icons[at.kind] }))} active={`${desk.active}`} onPick={(id) => (setWatching(false), send({ type: "pick", tab: Number(id) }))} onClose={(id) => send({ type: "close", tab: Number(id) })} onNew={() => send({ type: "new" })} />
           <span className="st-gap" />
-          <Button className="st-agent-button" icon={<Bot aria-hidden />} aria-expanded={agent} onClick={() => setAgent(!agent)}>Agent</Button>
+          <Button className="st-agent-button" icon={<Bot aria-hidden />} aria-expanded={shown.agent} onClick={() => openAgent(!shown.agent)}>Agent</Button>
         </header>
-        <div className="st-body">
-          {side && !watching && (
+        <div className="st-body" data-alone={(shown.alone && !watching) || undefined}>
+          {shown.sides && !watching && (
             <div className="st-sides">
               <aside className="st-side">
                 <Menu
@@ -220,7 +230,7 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
                   ]}
                 />
               </aside>
-              {sections.length > 0 && <aside className="st-side" data-second><h2 className="label">{nameOf(place, show)}</h2><SideList label={`${nameOf(place, show)} sections`} current={section} onPick={(id) => send({ type: "section", section: id })} groups={[{ items: sections }]} /></aside>}
+              {shown.sections && <aside className="st-side" data-second><h2 className="label">{nameOf(place, show)}</h2><SideList label={`${nameOf(place, show)} sections`} current={section} onPick={(id) => send({ type: "section", section: id })} groups={[{ items: sections }]} /></aside>}
             </div>
           )}
           <div className="st-main">
@@ -239,20 +249,20 @@ export function Studio({ dark, onDark, onComponents }: { dark: boolean; onDark: 
                 {editing && !!episode?.scenes.length && (
                   <>
                     <IconButton name="Watch" onClick={() => setWatching(true)}><Play aria-hidden /></IconButton>
-                    <ExportDialog name={episode.title} trigger={<Button aria-label="Export" icon={<Download aria-hidden />}>{room < 640 ? null : "Export"}</Button>} length={lengthOf(episode.scenes.flatMap(({ shots }) => shots)) / second} />
+                    <ExportDialog name={episode.title} trigger={<Button aria-label="Export" icon={<Download aria-hidden />}>{page < 640 ? null : "Export"}</Button>} length={lengthOf(episode.scenes.flatMap(({ shots }) => shots)) / second} />
                   </>
                 )}
               </div>
             )}
             {watching && <Button className="st-watch-end" onClick={() => setWatching(false)}>Done</Button>}
-            {!side && !editing && sections.length > 0 && <nav className="st-sections" aria-label="Sections">{sections.map((one) => <button key={one.id} type="button" className="body" aria-current={one.id === section ? "page" : undefined} onClick={() => send({ type: "section", section: one.id })}>{one.name}</button>)}</nav>}
+            {!shown.sections && !editing && sections.length > 0 && <nav className="st-sections" aria-label="Sections">{sections.map((one) => <button key={one.id} type="button" className="body" aria-current={one.id === section ? "page" : undefined} onClick={() => send({ type: "section", section: one.id })}>{one.name}</button>)}</nav>}
             {desk.tabs.filter(({ id }) => visited.current.has(id)).map((tab) => (
               <div key={tab.id} className="st-place" hidden={tab.id !== desk.active}>
                 <PlaceKey key={`${tab.place.kind}-${tab.place.open}-${needsEpisode(tab.place.kind) ? tab.place.episode : tab.place.season}`}>{draw(tab.place, tab.id === desk.active)}</PlaceKey>
               </div>
             ))}
           </div>
-          {agent && !watching && <AgentPanel store={store} episode={episode ?? seasonOf(show, place.season)?.episodes[0]} onClose={() => setAgent(false)} />}
+          {shown.agent && !watching && <AgentPanel store={store} episode={episode ?? seasonOf(show, place.season)?.episodes[0]} onClose={() => openAgent(false)} />}
         </div>
         {scene && home && <SceneWindow key={scene.id} store={store} talks={talks} episode={home} scene={scene} startShot={focused!.shot} startEdit={focused!.edit} onScene={(id) => setFocused({ scene: id, shot: null, edit: null })} onClose={() => setFocused(null)} />}
       </div>

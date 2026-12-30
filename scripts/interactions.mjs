@@ -666,6 +666,95 @@ inStudio("a place carries its season and episode over", "", async (page) => {
   assert.equal(await page.getByRole("row").count(), 6)
 })
 
+inStudio("the inbox's input stays at the bottom, with what was added in view", "#/inbox", async (page) => {
+  const box = page.getByRole("textbox", { name: "Add to the inbox" })
+  const place = page.locator(".st-place:not([hidden])")
+  const floating = page.locator(".cr-floating-box")
+  const gap = async () => {
+    const [outer, inner] = [await centre(place), await centre(floating)]
+    return Math.round(outer.y + outer.height - inner.y - inner.height)
+  }
+  await until("the input rests at the bottom", async () => (await gap()) === 16)
+  for (let i = 1; i <= 16; i++) {
+    await box.fill(`Note number ${i}`)
+    await box.press("Enter")
+  }
+  await place.evaluate((node) => node.scrollTo({ top: node.scrollHeight }))
+  assert(await place.evaluate((node) => node.scrollTop > 0), "the list scrolls")
+  await until("the input rests at the bottom", async () => (await gap()) === 16)
+  const last = await centre(page.locator(".st-inbox .cr-row").last())
+  assert(last.y + last.height <= (await centre(floating)).y, "the last row clears the input")
+  await box.fill("The newest one")
+  await box.press("Enter")
+  await until("the list goes back to the top", () => place.evaluate((node) => node.scrollTop === 0))
+  assert.equal(await page.locator(".st-inbox .cr-row").first().locator(".cr-row-name").innerText(), "The newest one")
+}, { width: 1440, height: 700 })
+
+inStudio("the script's input tucks away to the side, keeps its words, and comes back", "#/script/s1/e1", async (page) => {
+  const box = page.getByRole("textbox", { name: "What happens next" })
+  await box.fill("The light goes out.")
+  await button(page, "Tuck away").click()
+  assert.equal(await box.count(), 0)
+  const open = button(page, "What happens next")
+  const [place, icon] = [await centre(page.locator(".st-place:not([hidden])")), await centre(open)]
+  assert(place.x + place.width - icon.x - icon.width < 24, "it sits at the side")
+  await page.locator(".st-places").getByText("Characters").click()
+  await page.locator(".st-places").getByText("Script").click()
+  assert.equal(await box.count(), 0)
+  await open.click()
+  assert(await box.evaluate((node) => node === document.activeElement), "it is ready to type in")
+  await box.fill("The light goes out.")
+  await button(page, "Tuck away").click()
+  await open.click()
+  assert.equal(await box.inputValue(), "The light goes out.")
+  const before = await page.locator(".st-script-scene").count()
+  await box.press("Enter")
+  await until("the scene is added", async () => (await page.locator(".st-script-scene").count()) === before + 1)
+  const [scene, floating] = [await centre(page.locator(".st-script-scene").last()), await centre(page.locator(".cr-floating-box"))]
+  assert(scene.y + scene.height <= floating.y, "the new scene shows above the input")
+})
+
+for (const width of [833, 1000]) {
+  inStudio(`panels stand beside the page at ${width}`, "#/character/s1/e3/mara", async (page) => {
+    const main = page.locator(".st-main")
+    const clear = async (panel) => {
+      const [one, two] = [await centre(page.locator(panel)), await centre(main)]
+      assert(one.x + one.width <= two.x || two.x + two.width <= one.x, `${panel} leaves the page clear`)
+      assert(two.width >= 400, "the page keeps enough room")
+    }
+    await clear(".st-sides")
+    await button(page, "Agent").click()
+    await clear(".st-agent")
+    await button(page, "Close").last().click()
+    await clear(".st-sides")
+  }, { width, height: 685 })
+}
+
+inStudio("on a phone a panel takes the page's place, and picking something gives it back", "#/inbox", async (page) => {
+  await button(page, "Show sidebars").click()
+  assert.equal(await page.locator(".st-main").isVisible(), false)
+  await page.getByRole("button", { name: "Characters" }).click()
+  await page.getByRole("heading", { name: "Characters" }).waitFor()
+  assert.equal(await page.locator(".st-sides").count(), 0)
+}, { width: 400, height: 760 })
+
+for (const [width, height] of [[833, 685], [660, 600]]) {
+  inStudio(`a scene keeps its picture, with chat beside it, at ${width}`, "#/edit/s1/e3/e3s3", async (page) => {
+    const [picture, side] = [await centre(page.locator(".st-scene-view canvas")), await centre(page.locator(".st-scene-side"))]
+    assert(picture.height >= 140, `the picture is ${picture.height} tall`)
+    assert(side.x >= picture.x + picture.width - 1, "chat is on the right")
+  }, { width, height })
+}
+
+inStudio("the episode's picture is whole when the window is narrow", "", async (page) => {
+  for (const name of ["Show sidebars", "Agent"]) {
+    await button(page, name).click()
+    const [view, picture] = [await centre(page.locator(".st-view")), await centre(page.locator(".st-view canvas"))]
+    assert(picture.y >= view.y && picture.y + picture.height <= view.y + view.height, `with ${name}`)
+    assert(view.y >= (await centre(page.locator(".st-edit"))).y - 1, `with ${name}`)
+  }
+}, { width: 833, height: 685 })
+
 inStudio("a new series starts from a sentence", "#/inbox", async (page) => {
   await button(page, "Slack Tide").click()
   assert.equal(await page.getByRole("menuitem", { name: /movie, coming soon/ }).getAttribute("aria-disabled"), "true")
@@ -685,7 +774,7 @@ inStudio("a name shows a card on hover, and opens the person with command and cl
 })
 
 const places = ["", "#/edit/s1/e3/e3s2", "#/script/s1/e3", "#/season/s1", "#/character/s1/e3/mara", "#/character/s1/-/june/consistency", "#/asset/s1/-/a-light", "#/inbox"]
-for (const width of [1440, 720, 400]) {
+for (const width of [1440, 833, 720, 400]) {
   for (const at of places) {
     inStudio(`the studio fits at ${width} ${at}`, at, async (page) => {
       await page.waitForTimeout(250)

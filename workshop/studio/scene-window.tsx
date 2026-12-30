@@ -36,8 +36,12 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
   const [width, setWidth] = useState(340)
   const [box, room] = useWidth()
   const [zoom, setZoom] = useState<number | null>(null)
-  const narrow = room < 860
-  const fit = Math.max(0.5, (room - (narrow ? 0 : width) - (room < 640 ? 44 : 168) - 150) / Math.max(1, length))
+  const narrow = room < 600
+  const widest = Math.max(280, Math.min(480, Math.round(room * 0.42)))
+  const beside = Math.min(width, widest)
+  const stage = narrow ? room : room - beside
+  const compact = stage < 560
+  const fit = Math.max(0.5, (stage - (compact ? 44 : 168) - (compact ? 60 : 150)) / Math.max(1, length))
   const pixels = zoom ?? fit
   const strips = useStrips(scene.shots, show)
   const peaks = usePeaks()
@@ -144,7 +148,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
   useKeys(true, { frame, length, playing, seek, setPlaying, undo: store.undo, redo: store.redo, more: { s: split, Delete: drop, Backspace: drop } })
 
   const number = episode.scenes.indexOf(scene)
-  const beside = (by: number) => episode.scenes[number + by]
+  const neighbour = (by: number) => episode.scenes[number + by]
   const talk = talks.of(scene.id)
   const chat = (
     <Chat
@@ -172,9 +176,9 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
       onClose={onClose}
       bar={
         <>
-          <IconButton name="Scene before" disabled={!beside(-1)} onClick={() => onScene(beside(-1)!.id)}><ChevronLeft aria-hidden /></IconButton>
+          <IconButton name="Scene before" disabled={!neighbour(-1)} onClick={() => onScene(neighbour(-1)!.id)}><ChevronLeft aria-hidden /></IconButton>
           <Select look="bare" label="Scene" value={scene.id} options={episode.scenes.map((one, i) => ({ value: one.id, name: `${i + 1}  ${one.name}` }))} onChange={onScene} />
-          <IconButton name="Next scene" disabled={!beside(1)} onClick={() => onScene(beside(1)!.id)}><ChevronRight aria-hidden /></IconButton>
+          <IconButton name="Next scene" disabled={!neighbour(1)} onClick={() => onScene(neighbour(1)!.id)}><ChevronRight aria-hidden /></IconButton>
           <IconButton name={store.last ? `Undo ${store.last}` : "Undo"} keys="⌘Z" disabled={!store.last} onClick={store.undo}><Undo2 aria-hidden /></IconButton>
           {!narrow && <IconButton name={store.next ? `Redo ${store.next}` : "Redo"} keys="⇧⌘Z" disabled={!store.next} onClick={store.redo}><Redo2 aria-hidden /></IconButton>}
         </>
@@ -204,7 +208,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
               <button type="button" className="cr-button label" data-look="bare"><Plus aria-hidden />Sound</button>
             </Menu>
             <span className="st-gap" />
-            {!narrow && <ZoomControl value={pixels} min={0.5} max={24} onChange={setZoom} onFit={() => setZoom(null)} />}
+            {stage >= 420 && !narrow && <ZoomControl value={pixels} min={0.5} max={24} onChange={setZoom} onFit={() => setZoom(null)} />}
           </div>
           <div className="st-lanes">
             <Timeline
@@ -219,7 +223,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
               joins={joinsOf(all, chosen.kind === "cut" ? chosen.id : null)}
               bands={[all.map(({ shot, start, label }) => ({ id: shot.id, from: start, to: start + shot.length, name: `${label}  ${shot.what}`, on: shot.id === at.shot.id }))]}
               onBand={(id) => pick([id])}
-              compact={room < 640}
+              compact={compact}
               onSeek={(to) => (setPlaying(false), seek(to))}
               onSelect={pick}
               onChange={(clip) => change("move", (one) => movedClip(one, episode, all, offset, { revision: show.revision, tracks, clips }, clip))}
@@ -229,8 +233,8 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
             />
           </div>
         </div>
-        {!narrow && <Divider label="Chat and edit width" direction="across" grows={-1} size={width} min={300} max={480} normal={340} onSize={setWidth} />}
-        <aside className="st-scene-side" style={narrow ? undefined : { width }}>
+        {!narrow && <Divider label="Chat and edit width" direction="across" grows={-1} size={beside} min={280} max={widest} normal={Math.min(340, widest)} onSize={setWidth} />}
+        <aside className="st-scene-side" style={narrow ? undefined : { width: beside }}>
           <Tabs label="Chat or edit" value={side} onChange={setSide} tabs={[{ value: "chat", name: "Chat", panel: chat }, { value: "edit", name: "Edit", panel: edit }]} />
         </aside>
       </div>
