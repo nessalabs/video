@@ -578,7 +578,7 @@ inStudio("a change after the video marks it old, with what it costs to make agai
 })
 
 inStudio("colouring an asset changes its clips, and chosen videos can be made again", "#/asset/s1/-/a-kettle", async (page) => {
-  await choose(page, "Page", "Edit")
+  await button(page, "Edit").click()
   await page.getByLabel("Enamel").fill("#2f7d4a")
   await page.getByRole("button", { name: /Regenerate 5 videos/ }).waitFor()
   await page.getByRole("checkbox").first().uncheck()
