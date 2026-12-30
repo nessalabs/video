@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: How a question to Nessa waits, offers options, and leaves words behind.
 parent: write-on-a-page
-sourceRevision: "0000000000000000000000000000000000000000"
+sourceRevision: "8020aec3bed73434fd40c2afb64ede0ad6ac1277"
 sources:
   - src/studio/model/ask.ts
   - src/studio/model/ask.test.ts
