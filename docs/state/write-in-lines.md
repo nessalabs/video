@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: How a list of written lines splits, joins and moves, and how a script becomes scenes.
 parent: video
-sourceRevision: "5f2ccb0f92121e97141e202de07fd844e32b3ae9"
+sourceRevision: "c387e604d439fb72b837b7c565e5146cff968468"
 sources:
   - src/studio/model/lines.ts
   - src/studio/model/lines.test.ts
