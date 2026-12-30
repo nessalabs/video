@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: How keys and words change one page, and how the page and the show stay the same.
 parent: video
-sourceRevision: "8020aec3bed73434fd40c2afb64ede0ad6ac1277"
+sourceRevision: "69357d98f2b00d27d3c2134be44c9bda73cadf27"
 sources:
   - src/studio/model/page.ts
   - src/studio/model/page.test.ts
