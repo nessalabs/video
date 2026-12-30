@@ -213,31 +213,33 @@ export function play(sound: SoundName, version: number, length: number, volume =
 
 export type Heard = { id: string; sound: SoundName; version: number; start: number; length: number; volume: number; fade: number }
 
+const known = ({ id, sound, version, start, length, volume, fade }: Heard) => [id, sound, version, start, length, volume, fade].join("/")
+
+export const soundsAt = (cues: readonly Heard[], frame: number, off: readonly string[] = []): ReadonlyMap<string, Heard> =>
+  new Map(cues.filter((cue) => frame >= cue.start && frame < cue.start + cue.length && !off.includes(cue.id)).map((cue) => [known(cue), cue]))
+
+export function heardNow(going: Map<string, Playing>, wanted: ReadonlyMap<string, Heard>, start: (cue: Heard) => Playing) {
+  for (const [key, one] of going) {
+    if (wanted.has(key)) continue
+    one.stop()
+    going.delete(key)
+  }
+  for (const [key, cue] of wanted) if (!going.has(key)) going.set(key, start(cue))
+}
+
+const none: ReadonlyMap<string, Heard> = new Map()
+
 export function useSounds(cues: readonly Heard[], frame: number, playing: boolean, off: readonly string[] = []) {
   const going = useRef(new Map<string, Playing>())
   const last = useRef(frame)
+  const start = (cue: Heard) => play(cue.sound, cue.version, (cue.start + cue.length - frame) / second, cue.volume, frame === cue.start ? cue.fade : 0.05)
   useEffect(() => {
     const jumped = frame < last.current || frame > last.current + 12
     last.current = frame
-    if (!playing || jumped) {
-      for (const one of going.current.values()) one.stop()
-      going.current.clear()
-    }
-    if (!playing) return
-    for (const cue of cues) {
-      const inside = frame >= cue.start && frame < cue.start + cue.length && !off.includes(cue.id)
-      const key = `${cue.id}-${cue.version}-${cue.volume}`
-      if (inside && !going.current.has(key)) going.current.set(key, play(cue.sound, cue.version, (cue.start + cue.length - frame) / second, cue.volume, frame === cue.start ? cue.fade : 0.05))
-      if (!inside && going.current.has(key)) {
-        going.current.get(key)!.stop()
-        going.current.delete(key)
-      }
-    }
+    if (!playing || jumped) heardNow(going.current, none, start)
+    if (playing) heardNow(going.current, soundsAt(cues, frame, off), start)
   })
-  useEffect(() => () => {
-    for (const one of going.current.values()) one.stop()
-    going.current.clear()
-  }, [])
+  useEffect(() => () => heardNow(going.current, none, start), [])
 }
 
 const shape: Record<SoundName, (t: number, version: number) => number> = {

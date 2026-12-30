@@ -68,7 +68,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
   }, [busy, setPlaying])
 
   const focus = () => {
-    const wanted = all.find(({ shot }) => shot.id === selected) ?? here
+    const wanted = all.find(({ shot }) => shot.id === selected || `line:${shot.id}` === selected) ?? here
     if (wanted) onOpen(wanted.scene.id, wanted.shot.id)
   }
   const split = () => here && change("split", (one) => splitShot(one, here.scene, here.shot.id, frame - here.start))
@@ -176,7 +176,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
             onOpen={openClip}
             onSeek={(to) => (setPlaying(false), seek(to))}
             onSelect={(ids) => (ids[0] ? pick(ids[0]) : setSelected(null))}
-            onChange={(clip) => change("move", (one) => movedClip(one, episode, all, 0, { revision: show.revision, tracks, clips }, clip))}
+            onChange={(clip) => change("move", (one) => movedClip(one, episode, all, { revision: show.revision, tracks, clips }, clip))}
             onDelete={(ids) => drop(ids[0])}
             onZoom={(to) => setZoom(Math.min(24, Math.max(0.3, to)))}
             onJoin={(join) => {

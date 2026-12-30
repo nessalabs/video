@@ -22,7 +22,7 @@
   "scripts": {
     "tokens": "node scripts/tokens.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test": "tsx --test \"src/**/*.test.ts\" \"workshop/**/*.test.ts\"",
     "contrast": "node scripts/contrast.mjs",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
     "workshop": "node scripts/workshop.mjs",

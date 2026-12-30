@@ -558,6 +558,60 @@ inStudio("clicking a sound shows its settings, with five versions to choose from
   await page.getByRole("tablist", { name: "Shot settings" }).waitFor()
 })
 
+inStudio("music moved inside one scene keeps its length across the episode", "#/edit/s1/e3", async (page) => {
+  const music = page.locator('.cr-clip[aria-label="Low strings"]:visible')
+  const before = await centre(music)
+  await page.keyboard.press("f")
+  await button(page, "Next scene").click()
+  await page.getByRole("combobox", { name: "Scene", exact: true }).filter({ hasText: "The pier" }).waitFor()
+  const inside = await centre(inScene(page).locator('.cr-clip[aria-label="Low strings"]'))
+  await drag(page, { x: inside.cx, y: inside.cy }, { x: 60 })
+  await page.keyboard.press("Escape")
+  await inScene(page).waitFor({ state: "detached" })
+  const after = await centre(music)
+  near(after.width, before.width, 1, "width")
+  assert(after.x > before.x + 5, `${before.x} to ${after.x}`)
+})
+
+inStudio("a voice clip is deleted from the episode, and undone", "#/edit/s1/e3", async (page) => {
+  const voices = page.locator('.cr-clip[data-kind="voice"]')
+  const before = await voices.count()
+  await voices.first().click()
+  await page.keyboard.press("Delete")
+  await until("one voice is gone", async () => (await voices.count()) === before - 1)
+  await page.keyboard.press("ControlOrMeta+z")
+  await until("it is back", async () => (await voices.count()) === before)
+})
+
+inStudio("a sound changed or deleted while it plays never plays twice", "#/edit/s1/e3/e3s2", async (page) => {
+  await page.evaluate(() => {
+    window.sounding = 0
+    const { connect } = AudioNode.prototype
+    AudioNode.prototype.connect = function (to, ...more) {
+      if (to instanceof AudioDestinationNode) window.sounding += 1
+      return connect.call(this, to, ...more)
+    }
+    const { setTargetAtTime } = AudioParam.prototype
+    AudioParam.prototype.setTargetAtTime = function (...given) {
+      window.sounding -= 1
+      return setTargetAtTime.apply(this, given)
+    }
+  })
+  const sounding = () => page.evaluate(() => window.sounding)
+  await inScene(page).locator('.cr-clip[aria-label="Waves"]').click()
+  await button(page, "Play").first().click()
+  await until("it plays", async () => (await sounding()) > 0)
+  const playing = await sounding()
+  await slider(page, "Volume").press("ArrowLeft")
+  await slider(page, "Volume").press("ArrowLeft")
+  await page.waitForTimeout(150)
+  assert.equal(await sounding(), playing)
+  await inScene(page).locator('.cr-clip[aria-label="Waves"]').press("Delete")
+  await until("it stops", async () => (await sounding()) === playing - 1)
+  await button(page, "Pause").first().click()
+  await until("all is quiet", async () => (await sounding()) === 0)
+})
+
 inStudio("a transition is changed on the right, and shows on the timeline", "#/edit/s1/e3/e3s2", async (page) => {
   await button(page, "Cut to 2C").click()
   await choose(page, "Transition", "Dissolve")

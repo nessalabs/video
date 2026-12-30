@@ -144,7 +144,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
     seek(all.find(({ shot }) => shot.id === id)?.start ?? frame)
   }
   const drop = () => {
-    if (chosen.kind === "line") change("line", (one) => setShot(one, chosen.id, () => ({ line: null })))
+    if (chosen.kind === "line") change("line", (one) => without(one, episode, `line:${chosen.id}`))
     else if (chosen.kind === "cue" || scene.shots.length > 1) change("delete", (one) => without(one, episode, chosen.kind === "cue" ? chosen.id : at.shot.id))
     setChosen({ kind: "shot", id: at.shot.id })
   }
@@ -263,7 +263,7 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
                     playing={playing}
                     onSeek={(to) => (setPlaying(false), seek(to))}
                     onSelect={pick}
-                    onChange={(clip) => change("move", (one) => movedClip(one, episode, all, offset, { revision: show.revision, tracks, clips }, clip))}
+                    onChange={(clip) => change("move", (one) => movedClip(one, episode, all, { revision: show.revision, tracks, clips }, clip))}
                     onDelete={drop}
                     onZoom={(to) => setZoom(Math.min(24, Math.max(0.5, to)))}
                     onJoin={(join) => cut(all.find(({ start }) => start === join.at)!.shot.id)}

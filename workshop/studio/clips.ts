@@ -59,7 +59,14 @@ export const joinsOf = (all: readonly Placed[], chosen: string | null): Join[] =
 
 const redo = (shot: Shot, edit: Partial<Shot>): Shot => ({ ...shot, ...edit, life: live(shot.life, { type: "changed" }) })
 
-export function movedClip(show: Show, episode: Episode, all: readonly Placed[], offset: number, shape: Shape, clip: ClipSpan): Show {
+export function recut(cue: Cue, drawn: ClipSpan, clip: ClipSpan): Cue {
+  const by = clip.start - drawn.start
+  if (clip.length === drawn.length) return { ...cue, at: Math.max(0, cue.at + by) }
+  if (by) return { ...cue, at: cue.at + drawn.sourceStart + by, length: cue.length - drawn.sourceStart - by }
+  return clip.length < drawn.length ? { ...cue, length: drawn.sourceStart + clip.length } : cue
+}
+
+export function movedClip(show: Show, episode: Episode, all: readonly Placed[], shape: Shape, clip: ClipSpan): Show {
   const shot = all.find((one) => one.shot.id === clip.id)
   if (shot) {
     if (clip.length !== shot.shot.length) return editShot(show, clip.id, (one) => redo(one, { length: Math.max(6, clip.length) }))
@@ -72,10 +79,12 @@ export function movedClip(show: Show, episode: Episode, all: readonly Placed[], 
     const at = Math.min(one.shot.length - 6, Math.max(0, clip.start - one.start))
     return editShot(show, id, (now) => redo(now, { line: now.line && { ...now.line, at } }))
   }
+  const drawn = shape.clips.find(({ id }) => id === clip.id)
+  if (!drawn) return show
   const home = all.find(({ scene }) => scene.effects.some(({ id }) => id === clip.id))
-  const set = (cue: Cue, start: number): Cue => (cue.id === clip.id ? { ...cue, at: Math.max(0, start), length: clip.length } : cue)
-  if (home) return editScene(show, home.scene.id, (scene) => ({ ...scene, effects: scene.effects.map((cue) => set(cue, clip.start - home.sceneStart)) }))
-  return editEpisode(show, episode.id, (now) => ({ ...now, music: now.music.map((cue) => set(cue, clip.start + offset)) }))
+  const set = (cue: Cue): Cue => (cue.id === clip.id ? recut(cue, drawn, clip) : cue)
+  if (home) return editScene(show, home.scene.id, (scene) => ({ ...scene, effects: scene.effects.map(set) }))
+  return editEpisode(show, episode.id, (now) => ({ ...now, music: now.music.map(set) }))
 }
 
 export function reordered(show: Show, episode: Episode, id: string, order: readonly string[]): Show {
@@ -95,7 +104,7 @@ export function shift(show: Show, episode: Episode, id: string, by: 1 | -1): Sho
   return reordered(show, episode, id, order)
 }
 
-export const without = (show: Show, episode: Episode, id: string): Show => editEpisode(show, episode.id, (now) => ({ ...now, scenes: now.scenes.map((scene) => ({ ...scene, shots: scene.shots.filter((one) => one.id !== id), effects: scene.effects.filter((one) => one.id !== id) })).filter(({ shots }) => shots.length > 0), music: now.music.filter((one) => one.id !== id) }))
+export const without = (show: Show, episode: Episode, id: string): Show => id.startsWith("line:") ? setShot(show, id.slice(5), () => ({ line: null })) : editEpisode(show, episode.id, (now) => ({ ...now, scenes: now.scenes.map((scene) => ({ ...scene, shots: scene.shots.filter((one) => one.id !== id), effects: scene.effects.filter((one) => one.id !== id) })).filter(({ shots }) => shots.length > 0), music: now.music.filter((one) => one.id !== id) }))
 
 export function splitShot(show: Show, scene: Scene, id: string, at: number): Show {
   return editScene(show, scene.id, (now) => ({
