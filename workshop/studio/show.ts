@@ -1,3 +1,4 @@
+import type { PageAsk } from "../../src/studio/model/script-page.ts"
 import { drafted, step as live, type ShotLife } from "../../src/studio/model/shot-life.ts"
 import type { Seasons } from "../../src/studio/model/places.ts"
 import type { Rate } from "../../src/timeline/model/time.ts"
@@ -13,8 +14,8 @@ export type Shot = { id: string; what: string; length: number; picture: Picture;
 export type SoundName = "waves" | "foghorn" | "kettle" | "static" | "bell" | "engine" | "creak" | "strings" | "piano" | "drone" | "rain" | "wind" | "gulls" | "thunder" | "steps" | "door" | "clock" | "fire" | "heart" | "crowd"
 export type Cue = { id: string; name: string; sound: SoundName; version: number; at: number; length: number; volume: number; fade: number }
 export type Scene = { id: string; name: string; what: string; budget: number; shots: readonly Shot[]; effects: readonly Cue[]; notes: readonly string[]; finish?: "video" | "3d" }
-export type Episode = { id: string; title: string; theme: string; goal: string; happens: readonly string[]; tension: readonly number[]; scenes: readonly Scene[]; music: readonly Cue[]; cuts?: readonly string[] }
-export type Season = { id: string; name: string; theme: string; story: string; episodes: readonly Episode[]; cuts?: readonly string[]; shelf?: readonly Episode[] }
+export type Episode = { id: string; title: string; theme: string; goal: string; happens: readonly string[]; tension: readonly number[]; scenes: readonly Scene[]; music: readonly Cue[]; cuts?: readonly string[]; asks?: readonly PageAsk[] }
+export type Season = { id: string; name: string; theme: string; story: string; episodes: readonly Episode[]; cuts?: readonly string[]; shelf?: readonly Episode[]; asks?: readonly PageAsk[] }
 export type Trait = { name: string; amount: number; by: "Agent" | "You" }
 export type Beat = { episode: string; text: string }
 export type Outfit = { id: string; name: string; from: string; wear: Partial<Wear> }

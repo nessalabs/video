@@ -4,9 +4,9 @@ import { IconButton } from "../controls/button.tsx"
 
 export type SideItem = { id: string; name: string; icon?: ReactNode; value?: string }
 export type SideGroup = { name?: string; items: readonly SideItem[]; add?: { name: string; onAdd: () => void }; onMove?: (id: string, before: string | null) => void; act?: { name: string; icon: ReactNode; onAct: (id: string) => void } }
-export type SideListProps = { label: string; groups: readonly SideGroup[]; current: string | null; marked?: string | null; onPick: (id: string, inNewTab: boolean) => void }
+export type SideListProps = { label: string; groups: readonly SideGroup[]; current: string | null; onPick: (id: string, inNewTab: boolean) => void }
 
-export function SideList({ label, groups, current, marked, onPick }: SideListProps) {
+export function SideList({ label, groups, current, onPick }: SideListProps) {
   const [held, setHeld] = useState<string | null>(null)
   const [spot, setSpot] = useState<{ id: string; after: boolean } | null>(null)
   const next = ({ items }: SideGroup, id: string, by: number) => items[items.findIndex((one) => one.id === id) + by]?.id ?? null
@@ -46,7 +46,7 @@ export function SideList({ label, groups, current, marked, onPick }: SideListPro
               <button
                 type="button"
                 className="cr-side-item body"
-                aria-current={item.id === current ? "page" : item.id === marked ? "true" : undefined}
+                aria-current={item.id === current ? "page" : undefined}
                 aria-keyshortcuts={group.onMove ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                 onClick={(event) => onPick(item.id, event.metaKey || event.ctrlKey)}
                 onKeyDown={(event) => {

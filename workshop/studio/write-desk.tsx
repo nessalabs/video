@@ -1,21 +1,27 @@
-import { Ellipsis, Maximize, PanelRight, Plus, X } from "lucide-react"
-import { useContext, useRef, useState, type ReactNode, type RefObject } from "react"
+import { Ellipsis, Plus, X } from "lucide-react"
+import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 import { createPortal } from "react-dom"
-import { Button, IconButton, Menu, Page, Tabs, walkLines, type Block, type PageHandle, type PageProps } from "../../src/index.ts"
+import { Button, IconButton, Menu, Page, walkLines, type PageHandle, type PageProps } from "../../src/index.ts"
 import { toText, words } from "../../src/studio/model/page.ts"
+import { saidOn } from "../../src/studio/model/script-page.ts"
+import { ideas } from "./ideas.ts"
 import { Around, listed } from "./people.tsx"
 import { firstName, newId, type Episode } from "./show.ts"
+import type { useShow } from "./store.ts"
 
 export type Cuts = { texts: readonly string[]; onTexts: (name: string, change: (texts: readonly string[]) => readonly string[]) => void; shelf?: readonly Episode[]; onReturn?: (id: string) => void }
 export type WriteDeskProps = {
+  store: ReturnType<typeof useShow>
   active: boolean
   name: string
   header: ReactNode
-  page: Omit<PageProps, "ref" | "onPlace" | "fresh" | "speakers" | "onAside" | "centred">
+  page: Omit<PageProps, "ref" | "onPlace" | "fresh" | "speakers" | "onAside" | "onAsk" | "aside" | "centred">
   hold: RefObject<PageHandle | null>
   cuts: Cuts
   plan?: ReactNode
+  episodes?: ReactNode
   length?: string
+  corner?: ReactNode
   foot: (openFile: () => void) => ReactNode
   floating?: ReactNode
 }
@@ -28,18 +34,26 @@ function save(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-export function WriteDesk({ active, name, header, page, hold, cuts, plan, length, foot, floating }: WriteDeskProps) {
-  const { show, tools, alone, onAlone, onReading } = useContext(Around)
-  const [beside, setBeside] = useState(false)
-  const [part, setPart] = useState(plan ? "plan" : "aside")
+export function WriteDesk({ store, active, name, header, page, hold, cuts, plan, episodes, length, corner, foot, floating }: WriteDeskProps) {
+  const { show, go, tools, alone, onAlone, onReading } = useContext(Around)
+  const [beside, setBeside] = useState<"plan" | "episodes" | "aside" | null>(null)
   const file = useRef<HTMLInputElement>(null)
-  const text = () => toText(page.blocks as readonly Block[], (id) => firstName(show.characters.find((one) => one.id === id)!))
+  const text = () => toText(saidOn(page.blocks), (id) => firstName(show.characters.find((one) => one.id === id)!))
+  const frame = useRef<HTMLDivElement>(null)
+  const [notice, setNotice] = useState(0)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(0), 5000)
+    return () => clearTimeout(timer)
+  }, [notice])
   const aside = (words: string) => {
     cuts.onTexts("set aside", (texts) => [words, ...texts])
-    setPart("aside")
-    if (!alone) setBeside(true)
+    if (beside === "aside") return
+    if (!alone && frame.current!.clientWidth > 1016) setBeside("aside")
+    else setNotice((n) => n + 1)
   }
   const away = (at: number) => cuts.onTexts("delete", (texts) => texts.filter((_, i) => i !== at))
+  const { headFirst } = page
   const count = words(page.blocks)
   const kept = (
     <div className="st-cuts">
@@ -52,7 +66,7 @@ export function WriteDesk({ active, name, header, page, hold, cuts, plan, length
       ))}
       {cuts.texts.map((words, i) => (
         <div key={`${i}${words}`} className="st-cut" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", words)}>
-          <p>{words}</p>
+          <p>{words.replace(/\n+/g, "\n")}</p>
           <span>
             <Button look="bare" icon={<Plus aria-hidden />} onClick={() => (away(i), hold.current?.put(words))}>Put back</Button>
             <IconButton name="Delete for good" onClick={() => away(i)}><X aria-hidden /></IconButton>
@@ -62,13 +76,26 @@ export function WriteDesk({ active, name, header, page, hold, cuts, plan, length
     </div>
   )
   return (
-    <div className="st-write" data-beside={(beside && !alone) || undefined} data-alone={alone || undefined}>
+    <div className="st-write" ref={frame} data-beside={(beside && !alone) || undefined} data-alone={alone || undefined}>
       {active && tools && createPortal(
         <>
-          <span className="st-words small st-quiet">{count === 1 ? "1 word" : `${count} words`}{length && `, ${length}`}</span>
-          <IconButton name="Beside the page" aria-expanded={beside} onClick={() => setBeside(!beside)}><PanelRight aria-hidden /></IconButton>
-          <IconButton name="Only the page" keys="⌘." onClick={() => onAlone(true)}><Maximize aria-hidden /></IconButton>
-          <Menu align="end" items={[{ name: "Open a file", onSelect: () => file.current?.click() }, { name: "Copy all of it", disabled: !count, onSelect: () => void navigator.clipboard?.writeText(text()) }, { name: "Save as text", disabled: !count, onSelect: () => save(name, text()) }]}>
+          {corner}
+          <Menu
+            align="end"
+            items={[
+              { name: store.last ? `Undo ${store.last}` : "Undo", keys: "⌘Z", disabled: !store.last, onSelect: store.undo },
+              { name: store.next ? `Redo ${store.next}` : "Redo", keys: "⇧⌘Z", disabled: !store.next, onSelect: store.redo },
+              "divider",
+              ...(plan ? [{ name: "Plan", onSelect: () => setBeside("plan") }] : []),
+              ...(episodes ? [{ name: "Episodes", onSelect: () => setBeside("episodes") }] : []),
+              { name: "Set aside", onSelect: () => setBeside("aside") },
+              { name: "Only the page", keys: "⌘.", onSelect: () => onAlone(true) },
+              "divider",
+              { name: "Open a file", onSelect: () => file.current?.click() },
+              { name: "Copy all of it", disabled: !count, onSelect: () => void navigator.clipboard?.writeText(text()) },
+              { name: "Save as text", disabled: !count, onSelect: () => save(name, text()) },
+            ]}
+          >
             <IconButton name="More"><Ellipsis aria-hidden /></IconButton>
           </Menu>
         </>,
@@ -81,14 +108,16 @@ export function WriteDesk({ active, name, header, page, hold, cuts, plan, length
       <div className="st-floats">
         <article className="st-page st-sheet" onKeyDown={walkLines}>
           {header}
-          <Page {...page} ref={hold} speakers={listed(show)} onAside={aside} centred={alone} onPlace={onReading} fresh={() => newId("written")} />
-          <div className="st-foot">{foot(() => file.current?.click())}</div>
+          <Page {...page} ref={hold} speakers={listed(show)} onAside={aside} aside={cuts.texts} onAsk={(question, page, at, turn) => new Promise((done) => setTimeout(() => done(ideas(show, page, at, question, turn, !!page.length )), 900))} centred={alone} onPlace={onReading} fresh={() => newId("written")} />
+          <div className="st-foot">{foot(() => file.current?.click())}{count > 0 && <span className="st-words small st-quiet">{count === 1 ? "1 word" : `${count} words`}{length && `, ${length}`}</span>}</div>
         </article>
+        {notice > 0 && <div className="st-notice"><div className="cr-float label" role="status">Set aside{!alone && <Button look="bare" onClick={() => (setNotice(0), setBeside("aside"))}>Show</Button>}</div></div>}
         {floating}
       </div>
       {beside && !alone && (
         <aside className="st-beside" aria-label="Beside the page">
-          {plan ? <Tabs label="Beside the page" value={part} onChange={setPart} tabs={[{ value: "plan", name: "Plan", panel: plan }, { value: "aside", name: "Set aside", panel: kept }]} /> : <><h2 className="heading">Set aside</h2>{kept}</>}
+          <header><h2 className="heading">{{ plan: "Plan", episodes: "Episodes", aside: "Set aside" }[beside]}</h2><span className="st-gap" />{beside === "aside" && <Button look="bare" onClick={() => go("aside", { season: null })}>See all</Button>}<IconButton name="Close" onClick={() => setBeside(null)}><X aria-hidden /></IconButton></header>
+          {{ plan, episodes, aside: kept }[beside]}
         </aside>
       )}
     </div>

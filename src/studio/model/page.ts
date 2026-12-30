@@ -2,7 +2,8 @@ import { Schema, type Node } from "prosemirror-model"
 import { EditorState, Plugin, TextSelection, type Transaction } from "prosemirror-state"
 import { looksLikeScript, readScript } from "./script.ts"
 
-export type BlockKind = "head" | "text" | "said"
+export const helper = { id: "nessa", name: "Nessa" }
+export type BlockKind = "head" | "text" | "said" | "ask"
 export type Block = { readonly kind: BlockKind; readonly text: string; readonly who: string | null; readonly ref: string | null }
 export type Speaker = { readonly id: string; readonly name: string }
 export type Rules = { headFirst: boolean; speakers: () => readonly Speaker[]; fresh: () => string }
@@ -15,11 +16,12 @@ export const schema = new Schema({
     text: { inline: true },
     prose: { group: "block", content: "text*", marks: "", attrs, whitespace: "pre", toDOM: () => ["p", 0] },
     said: { group: "block", content: "text*", marks: "", attrs: { ...attrs, who: { default: null as string | null } }, whitespace: "pre", defining: true, toDOM: () => ["div", 0] },
+    ask: { group: "block", content: "text*", marks: "", attrs, whitespace: "pre", defining: true, toDOM: () => ["div", 0] },
   },
   topNode: "doc",
 })
-const typeOf = { head: schema.nodes.head!, text: schema.nodes.prose!, said: schema.nodes.said! }
-const kindOf = (node: Node): BlockKind => (node.type === typeOf.head ? "head" : node.type === typeOf.said ? "said" : "text")
+const typeOf = { head: schema.nodes.head!, text: schema.nodes.prose!, said: schema.nodes.said!, ask: schema.nodes.ask! }
+const kindOf = (node: Node): BlockKind => (node.type === typeOf.head ? "head" : node.type === typeOf.said ? "said" : node.type === typeOf.ask ? "ask" : "text")
 
 export const blockOf = (node: Node): Block => ({ kind: kindOf(node), text: node.textContent, who: (node.attrs.who as string | null | undefined) ?? null, ref: node.attrs.ref as string | null })
 export const nodeOf = ({ kind, text, who, ref }: Block) => typeOf[kind].create(kind === "said" ? { ref, who } : { ref }, text ? schema.text(text) : null)
@@ -112,7 +114,7 @@ export const enter: Press = (state, rules) => {
   const offset = $from.parentOffset
   const kind = kindOf(node)
   const block = blockOf(node)
-  if (!block.text && kind === "said") return become(tr, start, { ...block, kind: "text", who: null }).scrollIntoView()
+  if (!block.text && (kind === "said" || kind === "ask")) return become(tr, start, { ...block, kind: "text", who: null }).scrollIntoView()
   if (!block.text && kind === "text") return tr.scrollIntoView()
   if (kind === "head") {
     if (!offset && at && block.text) return tr.insert(start, nodeOf(blank("text"))).scrollIntoView()
@@ -143,7 +145,7 @@ export const tab: Press = (state, rules) => {
     if (block.text) return null
     return become(state.tr, start, { ...block, who: near[(near.indexOf(block.who!) + 1) % near.length]! })
   }
-  if (block.kind === "head" || from < block.text.length) return null
+  if (block.kind === "head" || block.kind === "ask" || from < block.text.length) return null
   return block.text ? below(state.tr, start, blank("said", near[0]!)).scrollIntoView() : become(state.tr, start, { ...block, kind: "said", who: near[0]! })
 }
 
@@ -157,7 +159,7 @@ export const backspace: Press = (state, rules) => {
   const { at, start, node, from, empty } = place(state)
   if (!empty || from) return null
   const block = blockOf(node)
-  if (block.kind !== "text" && (block.kind === "said" || at > 0)) return become(state.tr, start, { ...block, kind: "text", who: null })
+  if (block.kind !== "text" && (block.kind !== "head" || at > 0)) return become(state.tr, start, { ...block, kind: "text", who: null })
   if (!at) return null
   const before = state.doc.child(at - 1)
   const tr = state.tr
@@ -172,12 +174,33 @@ export const turn = (state: EditorState, kind: BlockKind, who: string | null = n
   return become(tr, start, { ...blockOf(node), kind, who })
 }
 
+export function question(state: EditorState, from: number): Transaction {
+  const { start, node, from: to } = place(state)
+  const tr = state.tr.delete(start + 1 + from, start + 1 + to)
+  const left = blockOf(tr.doc.nodeAt(start)!)
+  if (left.text || left.kind === "head") return below(tr, start, { ...blank("ask") }).scrollIntoView()
+  become(tr, start, { ...blockOf(node), kind: "ask", who: null })
+  return tr.setSelection(TextSelection.create(tr.doc, start + 1)).scrollIntoView()
+}
+
+export function answered(state: EditorState, ref: string, blocks: readonly Block[]): Transaction | null {
+  let at = -1
+  state.doc.forEach((node, spot) => {
+    if (node.type === typeOf.ask && node.attrs.ref === ref) at = spot
+  })
+  if (at < 0) return null
+  const nodes = (blocks.length ? blocks : [blank("text")]).map((block) => nodeOf({ ...block, ref: null }))
+  const tr = state.tr.replaceWith(at, at + state.doc.nodeAt(at)!.nodeSize, nodes)
+  return tr.setSelection(TextSelection.create(tr.doc, at + nodes.reduce((sum, node) => sum + node.nodeSize, 0) - 1)).scrollIntoView()
+}
+
 const opening = /^(?:#+|int\.|ext\.|int\.?\/ext\.|scene:)\s$/i
 export function typed(state: EditorState, rules: Rules, text: string): Transaction | null {
   const { from, node, empty } = place(state)
   const block = blockOf(node)
-  if (!empty || text !== " " || block.kind === "head") return null
+  if (!empty || text !== " " || block.kind === "head" || block.kind === "ask") return null
   const before = `${block.text.slice(0, from)} `
+  if (before.toLowerCase() === `@${helper.id} `) return question(state, 0)
   const rest = block.text.slice(from)
   const one = /^@?[^:@]{1,40}: $/u.test(before) ? named(rules.speakers(), before.slice(0, -2)) : undefined
   const kind = block.kind === "text" && opening.test(before) ? "head" : one ? "said" : null
@@ -189,8 +212,10 @@ export function typed(state: EditorState, rules: Rules, text: string): Transacti
 export function fromText(text: string, speak: (name: string) => string | null): readonly Block[] {
   const line = (kind: BlockKind, words: string, who: string | null = null): Block => ({ kind, text: words, who, ref: null })
   const rows = text.replace(/\r\n?/g, "\n").split("\n").map((row) => row.trim()).filter(Boolean)
-  if (!looksLikeScript(text)) return rows.map((row) => line("text", row))
-  return readScript(text).flatMap(({ name, what, shots }, i) => [
+  const asked = new RegExp(`^@${helper.id}\\s+`, "i")
+  const asks = (blocks: readonly Block[]) => blocks.map((one) => (one.kind === "text" && asked.test(one.text) ? line("ask", one.text.replace(asked, "")) : one))
+  if (!looksLikeScript(text)) return asks(rows.map((row) => line("text", row)))
+  return asks(readScript(text).flatMap(({ name, what, shots }, i) => [
     ...(i || name !== "Scene 1" || /^\W*scene 1\b/i.test(rows[0]!) ? [line("head", name)] : []),
     ...(what ? [line("text", what)] : []),
     ...shots.flatMap(({ what, line: said }) => {
@@ -200,11 +225,11 @@ export function fromText(text: string, speak: (name: string) => string | null): 
         ...(said ? [who ? line("said", said.text, who) : line("text", `${said.who}: ${said.text}`)] : []),
       ]
     }),
-  ])
+  ]))
 }
 
 export const toText = (blocks: readonly Block[], nameOf: (who: string) => string) =>
-  blocks.filter(({ text }) => text).map(({ kind, text, who }) => (kind === "head" ? `# ${text}` : kind === "said" && who ? `${nameOf(who)}: ${text}` : text)).join("\n\n")
+  blocks.filter(({ text }) => text).map(({ kind, text, who }) => (kind === "head" ? `# ${text}` : kind === "ask" ? `@${helper.id} ${text}` : kind === "said" && who ? `${nameOf(who)}: ${text}` : text)).join("\n\n")
 
 export function put(state: EditorState, blocks: readonly Block[]): Transaction {
   const tr = state.tr
@@ -247,7 +272,7 @@ export function takeOut(state: EditorState): { cut: readonly Block[]; tr: Transa
   return cut.length ? { cut, tr: tr.scrollIntoView() } : null
 }
 
-export const words = (blocks: readonly Block[]) => blocks.reduce((sum, { text }) => sum + (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0), 0)
+export const words = (blocks: readonly Block[]) => blocks.reduce((sum, { kind, text }) => sum + (kind === "ask" ? 0 : text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0), 0)
 
 export function shownAs(state: EditorState, blocks: readonly Block[]): Transaction | null {
   const refs = new Map<number, string | null>()

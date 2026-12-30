@@ -1,6 +1,6 @@
 import { drafted } from "../../src/studio/model/shot-life.ts"
-import { toText, type Block } from "../../src/studio/model/page.ts"
-import { blocksOf, scenesOf, storyBlocks, storyOf, type PageScene, type PageShot } from "../../src/studio/model/script-page.ts"
+import { fromText, toText, type Block } from "../../src/studio/model/page.ts"
+import { asksOn, blocksOf, saidOn, scenesOf, storyBlocks, storyOf, withAsks, type PageScene, type PageShot } from "../../src/studio/model/script-page.ts"
 import type { Camera, Look, Standing } from "../stage/types.ts"
 import { asCharacter, draftScenes, plain } from "./drafting.ts"
 import { characterOf, editEpisode, editScene, editShot, firstName, inScene, newId, repicture, second, type Episode, type Scene, type Season, type Shot, type Show } from "./show.ts"
@@ -83,7 +83,8 @@ export function meet(show: Show, name: string, id = newId("character")): { show:
 
 const seenOf = (show: Show, shot: Shot): PageShot => ({ id: shot.id, what: namedForLine(show, shot) && (shot.line || !shot.what) ? "" : shot.what, line: shot.line ? { who: shot.line.who, text: shot.line.text } : null })
 const seenScenes = (show: Show, episode: Episode): readonly PageScene[] => episode.scenes.map(({ id, name, what, shots }) => ({ id, name, what, shots: shots.map((shot) => seenOf(show, shot)) }))
-export const scriptBlocks = (show: Show, episode: Episode) => blocksOf(seenScenes(show, episode))
+const saidIn = (show: Show, episode: Episode) => blocksOf(seenScenes(show, episode))
+export const scriptBlocks = (show: Show, episode: Episode) => withAsks(saidIn(show, episode), episode.asks ?? [])
 
 function shotFrom(show: Show, now: Shot, { what, line }: PageShot): Shot {
   const was = seenOf(show, now)
@@ -97,7 +98,7 @@ function shotFrom(show: Show, now: Shot, { what, line }: PageShot): Shot {
 }
 
 export const writeScript = (show: Show, episode: string, blocks: readonly Block[]) => editEpisode(show, episode, (now) => {
-  const page = scenesOf(blocks, seenScenes(show, now), () => newId("written"))
+  const page = scenesOf(saidOn(blocks), seenScenes(show, now), () => newId("written"))
   const shots = new Map(now.scenes.flatMap((scene) => scene.shots.map((shot) => [shot.id, shot] as const)))
   let like = now.scenes[0]?.shots[0]
   const scenes = page.map((one): Scene => {
@@ -110,7 +111,8 @@ export const writeScript = (show: Show, episode: string, blocks: readonly Block[
     if (before && before.name === one.name && before.what === one.what && before.shots.length === all.length && before.shots.every((shot, i) => shot === all[i])) return before
     return { ...(before ?? { id: one.id, budget: 12 * second, notes: [], effects: [] }), name: one.name, what: one.what, shots: all }
   })
-  return { ...now, scenes, tension: scenes.map(({ id }) => { const at = now.scenes.findIndex((one) => one.id === id); return at < 0 ? 0.5 : (now.tension[at] ?? 0.5) }) }
+  const after = { ...now, scenes }
+  return { ...after, asks: asksOn(blocks, saidIn(show, after)), tension: scenes.map(({ id }) => { const at = now.scenes.findIndex((one) => one.id === id); return at < 0 ? 0.5 : (now.tension[at] ?? 0.5) }) }
 })
 
 export const drawn = (show: Show, episode: string, scenes: ReadonlySet<string>) => {
@@ -136,21 +138,37 @@ export const drawn = (show: Show, episode: string, scenes: ReadonlySet<string>) 
 }
 
 const partsOf = (season: Season) => ({ lines: season.story ? season.story.split("\n") : [], parts: season.episodes.map(({ id, title, goal, happens }) => ({ id, name: title, what: goal, happens: happens.filter(Boolean) })) })
-export const seasonBlocks = (season: Season) => storyBlocks(partsOf(season))
+export const seasonBlocks = (season: Season) => withAsks(storyBlocks(partsOf(season)), season.asks ?? [])
 
 export function writeSeason(season: Season, blocks: readonly Block[]): Season {
   const shelf = season.shelf ?? []
   const all = [...season.episodes, ...shelf]
-  const { lines, parts } = storyOf(blocks, { lines: [], parts: partsOf({ ...season, episodes: all }).parts }, () => newId("episode"))
+  const { lines, parts } = storyOf(saidOn(blocks), { lines: [], parts: partsOf({ ...season, episodes: all }).parts }, () => newId("episode"))
   const episodes = parts.map(({ id, name, what, happens }, i): Episode => ({ ...(all.find((one) => one.id === id) ?? blankEpisode(i + 1)), id, title: name, goal: what, happens }))
   const left = all.filter((one) => one.scenes.length > 0 && !episodes.some(({ id }) => id === one.id))
-  return { ...season, story: lines.join("\n"), episodes: episodes.length ? episodes : [blankEpisode(1)], shelf: left }
+  const after: Season = { ...season, story: lines.join("\n"), episodes: episodes.length ? episodes : [blankEpisode(1)], shelf: left }
+  return { ...after, asks: asksOn(blocks, storyBlocks(partsOf(after))) }
 }
 
 export function setSceneAside(show: Show, episode: string, scene: string): Show {
   const now = show.seasons.flatMap(({ episodes }) => episodes).find(({ id }) => id === episode)
   const one = now?.scenes.find(({ id }) => id === scene)
   if (!now || !one) return show
-  const text = toText(scriptBlocks(show, { ...now, scenes: [one] }), (id) => firstName(characterOf(show, id)!))
+  const text = toText(saidIn(show, { ...now, scenes: [one] }), (id) => firstName(characterOf(show, id)!))
   return editEpisode(removeScene(show, episode, scene), episode, (all) => ({ ...all, cuts: text ? [text, ...(all.cuts ?? [])] : all.cuts }))
+}
+
+const speakerIn = (show: Show) => (name: string) => known(show, name) ?? null
+export type Kept = { season: string; episode: string | null; at: number; text: string }
+const withoutCut = <One extends { cuts?: readonly string[] }>(one: One, at: number): One => ({ ...one, cuts: one.cuts?.filter((_, i) => i !== at) })
+export const dropKept = (show: Show, { season, episode, at }: Kept): Show => (episode ? editEpisode(show, episode, (now) => withoutCut(now, at)) : { ...show, seasons: show.seasons.map((one) => (one.id === season ? withoutCut(one, at) : one)) })
+export function returnKept(show: Show, kept: Kept): Show {
+  const without = dropKept(show, kept)
+  const season = without.seasons.find(({ id }) => id === kept.season)!
+  const episode = season.episodes.find(({ id }) => id === kept.episode)
+  if (!episode) return { ...without, seasons: without.seasons.map((one) => (one.id === season.id ? writeSeason(one, [...seasonBlocks(one), ...fromText(kept.text, () => null)]) : one)) }
+  const before = new Set(episode.scenes.map(({ id }) => id))
+  const after = writeScript(without, episode.id, [...scriptBlocks(without, episode), ...fromText(kept.text, speakerIn(without))])
+  const added = after.seasons.flatMap(({ episodes }) => episodes).find(({ id }) => id === episode.id)!.scenes.filter(({ id }) => !before.has(id))
+  return added.length ? drawn(after, episode.id, new Set(added.map(({ id }) => id))) : after
 }

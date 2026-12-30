@@ -176,6 +176,23 @@
 .cr-block[data-hint] > .cr-block-text::before { content: var(--hint); position: absolute; left: 0; color: var(--ink-quiet); font-weight: 400; pointer-events: none; }
 .cr-block[data-off] { color: var(--ink-quiet); }
 .cr-block[data-off] .cr-avatar { opacity: 0.4; }
+.cr-block[data-kind="ask"] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.4em; }
+.cr-block[data-kind="ask"] > .cr-block-who { display: block; color: var(--focus); }
+.cr-block-under { grid-column: 1 / -1; user-select: none; font-size: var(--size-body); line-height: var(--line-body); }
+.cr-options-wait { margin: var(--space-3) 0 0; color: var(--ink-quiet); animation: cr-wait 1.4s ease-in-out infinite; }
+@keyframes cr-wait { 50% { opacity: 0.4; } }
+.cr-options { margin: var(--space-3) calc(-1 * var(--space-4)) 0; }
+.cr-option { position: relative; border-radius: var(--radius-control); }
+.cr-option[data-on], .cr-option:focus-within { background: var(--lane); }
+.cr-option-text { display: grid; gap: var(--space-1); width: 100%; padding: 10px 84px 10px var(--space-4); border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-size: var(--size-writing); line-height: var(--line-writing); text-align: left; }
+.cr-option-text b { margin-right: var(--space-3); font-weight: 600; }
+.cr-option-acts { position: absolute; top: 9px; right: 10px; display: flex; gap: var(--space-1); opacity: 0; }
+.cr-option[data-on] > .cr-option-acts, .cr-option:focus-within > .cr-option-acts { opacity: 1; }
+.cr-option-acts .cr-button { width: 28px; height: 28px; }
+@media (hover: hover) { .cr-option-acts .cr-button:not(:disabled):hover { background: var(--field-hover); } }
+@media (hover: none) { .cr-option-acts { opacity: 1; } }
+.cr-options-end { display: flex; gap: var(--space-1); padding: var(--space-2) 2px 0; }
+@media (prefers-reduced-motion: reduce) { .cr-options-wait { animation: none; } }
 .cr-page-people { position: absolute; min-width: 220px; max-height: 264px; overflow: auto; padding: var(--space-2); }
 .cr-page-people .cr-note { margin-left: auto; padding-left: var(--space-5); }
 .cr-page-bar { position: absolute; display: flex; padding: 3px; }

@@ -1,4 +1,4 @@
-export type Kind = "inbox" | "season" | "edit" | "script" | "characters" | "character" | "assets" | "asset" | "create"
+export type Kind = "inbox" | "season" | "edit" | "script" | "characters" | "character" | "assets" | "asset" | "aside" | "create"
 
 export type Place = {
   readonly kind: Kind

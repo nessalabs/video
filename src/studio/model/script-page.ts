@@ -94,3 +94,22 @@ export function storyOf(blocks: readonly Block[], before: Story, fresh: () => st
   }
   return { lines, parts: parts.filter(({ known, name, what, happens }) => known || name || what || happens.length).map(({ known: _, ...part }) => part) }
 }
+
+export type PageAsk = { readonly id: string; readonly text: string; readonly after: string | null }
+export function asksOn(page: readonly Block[], shown: readonly Block[]): readonly PageAsk[] {
+  const asks: PageAsk[] = []
+  let next = 0
+  for (const { kind, text, who, ref } of page) {
+    const one = shown[next]
+    if (kind === "ask") {
+      if (text && ref) asks.push({ id: ref, text, after: shown[next - 1]?.ref ?? null })
+    } else if (one && one.kind === kind && one.text === text && one.who === who) next += 1
+  }
+  return asks
+}
+export const withAsks = (shown: readonly Block[], asks: readonly PageAsk[]): readonly Block[] => {
+  if (!asks.length) return shown
+  const below = (after: string | null) => asks.filter((one) => one.after === after).map(({ id, text }): Block => ({ kind: "ask", text, who: null, ref: id }))
+  return [...below(null), ...shown.flatMap((one) => [one, ...(one.ref ? below(one.ref) : [])])]
+}
+export const saidOn = (page: readonly Block[]) => page.filter(({ kind }) => kind !== "ask")

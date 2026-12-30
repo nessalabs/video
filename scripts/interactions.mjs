@@ -21,6 +21,7 @@ const home = `http://127.0.0.1:${server.address().port}/`
 const browser = await chromium.launch()
 const wanted = process.argv.slice(2).join(" ").toLowerCase().split("; ")
 const shots = process.env.SHOTS
+const [part, parts] = (process.env.PART ?? "0/1").split("/").map(Number)
 
 const checks = []
 const large = { width: 1440, height: 900 }
@@ -584,16 +585,17 @@ inStudio("colouring an asset changes its clips, and chosen videos can be made ag
   await page.getByRole("checkbox").first().uncheck()
   await page.getByRole("button", { name: /Regenerate 4 videos/ }).waitFor()
   await button(page, "Done").click()
-  await page.getByRole("navigation", { name: "Red kettle sections" }).getByRole("button", { name: "Versions" }).click()
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Versions" }).click()
   await page.getByText("Before this change").hover()
   await button(page, "Use this").first().click()
   await page.getByText("Before going back").waitFor()
 })
 
 inStudio("the script shows only one person when asked, and a line changes the episode", "#/script/s1/e3", async (page) => {
-  await choose(page, "Show lines of", "Noor Hadley")
+  await page.getByRole("button", { name: "Said by Noor Hadley" }).first().click()
+  await page.getByRole("menuitem", { name: "Only Noor’s lines" }).click()
   assert.deepEqual([...new Set(await page.locator('.cr-block[data-kind="said"]:not([data-off]) .cr-person').allInnerTexts())], ["Noor"])
-  await choose(page, "Show lines of", "Everyone")
+  await button(page, "Show everyone").click()
   assert.equal(await page.locator(".cr-block[data-off]").count(), 0)
   await page.getByText("I was asleep.").click()
   await page.keyboard.press("End")
@@ -650,15 +652,27 @@ inStudio("what the agent did links to the exact place", "", async (page) => {
   assert((await playhead(inScene(page))) > 60)
 })
 
-inStudio("sidebars stay closed while editing and list only the open thing's sections", "", async (page) => {
+inStudio("an open thing's parts are tabs that stay at the top, with the sidebar open or not", "", async (page) => {
   assert(!(await page.locator(".st-sides").isVisible()))
   await page.getByRole("tab", { name: "Mara Voss" }).click()
-  await page.getByRole("navigation", { name: "Mara Voss sections" }).getByRole("button", { name: "Traits" }).click()
+  const tabs = page.getByRole("navigation", { name: "Sections" })
+  assert(await page.locator(".st-sides").isVisible())
+  await tabs.getByRole("button", { name: "Traits" }).click()
   await slider(page, "Laughs when she is cornered").waitFor()
   await page.keyboard.press("Control+\\")
   assert(!(await page.locator(".st-sides").isVisible()))
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Looks" }).click()
   await page.getByText("Her father’s raincoat").waitFor()
+  await page.setViewportSize({ width: 1000, height: 420 })
+  for (const at of ["#/character/s1/-/mara", "#/asset/s1/-/a-kettle", "#/season/s1", "#/season/s1/-/-/story"]) {
+    await page.goto("about:blank")
+    await page.goto(`${home}${at}`)
+    await tabs.waitFor()
+    assert.equal(await page.locator(".st-within, .st-bar").count(), 0, `${at} has one row above it`)
+    const before = await centre(tabs)
+    await until(`${at} scrolls under its tabs`, () => page.locator(".st-place:not([hidden])").evaluate((node) => (node.scrollTop = 200) && node.scrollTop > 40))
+    assert.deepEqual(await centre(tabs), before)
+  }
 })
 
 inStudio("a place carries its season and episode over", "", async (page) => {
@@ -694,7 +708,7 @@ inStudio("the inbox's input stays at the bottom, with what was added in view", "
   assert.equal(await page.locator(".st-inbox .cr-row").first().locator(".cr-row-name").innerText(), "The newest one")
 }, { width: 1440, height: 700 })
 
-const written = (page) => page.locator(".st-place:not([hidden]) .cr-block").evaluateAll((all) => all.map((one) => `${{ head: "# ", said: `${one.querySelector(".cr-person")?.textContent}: `, text: "" }[one.dataset.kind]}${one.querySelector(".cr-block-text").textContent}`))
+const written = (page) => page.locator(".st-place:not([hidden]) .cr-block").evaluateAll((all) => all.map((one) => `${{ head: "# ", said: `${one.querySelector(".cr-person")?.textContent}: `, text: "", ask: "@nessa " }[one.dataset.kind]}${one.querySelector(".cr-block-text").textContent}`))
 const reads = async (page, wanted) => {
   let now
   await until(`the page ends with ${wanted.join(" / ")}`, async () => (now = await written(page)).slice(-wanted.length).join("\n") === wanted.join("\n")).catch((error) => { throw new Error(`${error.message}, not ${now.slice(-wanted.length).join(" / ")}`) })
@@ -749,7 +763,11 @@ const paste = (page, text) => page.evaluate((text) => {
   data.setData("text/plain", text)
   document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
 }, text)
-const scenesList = (page) => page.getByRole("navigation", { name: /sections/ })
+const scenesList = (page) => page.getByRole("navigation", { name: /^(Scenes|Episodes)$/ })
+const more = async (page, name) => {
+  await button(page, "More").click()
+  await page.getByRole("menuitem", { name, exact: typeof name === "string" }).click()
+}
 const newScene = (page) => page.getByRole("complementary").getByRole("button", { name: "New scene", exact: true }).click()
 
 inStudio("a scene is written on the page, with only the keyboard after the first click", "#/script/s1/e3", async (page) => {
@@ -806,7 +824,7 @@ inStudio("a whole script is pasted onto the page, with the people in it", "#/scr
   await page.keyboard.press("End")
   await paste(page, "INT. RADIO ROOM - NIGHT\n\nIdris waits.\n\nIDRIS\nHarbour, go ahead.\n\nPETRA (V.O.)\nIs she there?\n\nEXT. PIER - DAWN\n\nNobody.")
   await reads(page, ["# Radio room", "Night.", "Idris waits.", "Idris: Harbour, go ahead.", "Petra: Is she there?", "# Pier", "Dawn.", "Nobody."])
-  await button(page, "Undo script").click()
+  await more(page, /^Undo script/)
   await until("one undo takes it all back", async () => (await written(page)).join() === before.join())
 })
 
@@ -845,20 +863,111 @@ inStudio("a scene is dragged to another place, or moved with the keys, with its 
   await rows.nth(1).hover()
   await button(page, /^Set aside 2\s+On the water/).click()
   await until("it is off the page", async () => (await names()).length === 3)
-  await button(page, "Beside the page").click()
-  await page.getByRole("tab", { name: "Set aside" }).click()
+  await more(page, "Set aside")
   await page.getByRole("complementary", { name: "Beside the page" }).getByText("First sun.").waitFor()
+})
+
+inStudio("nothing stands above a page to write on, and what does stand around it leaves while writing", "#/script/s1/e3", async (page) => {
+  const title = field(page, "Title")
+  const plain = "rgba(0, 0, 0, 0)"
+  await title.hover()
+  assert.equal(await title.evaluate((node) => getComputedStyle(node).backgroundColor), plain)
+  await title.click()
+  assert.equal(await title.evaluate((node) => getComputedStyle(node).backgroundColor), plain)
+  assert.equal(await page.locator(".st-place:not([hidden])").evaluate((node) => node.getBoundingClientRect().top - node.closest(".st-main").getBoundingClientRect().top), 0)
+  const top = page.locator(".st-top")
+  const seen = () => top.evaluate((node) => Number(getComputedStyle(node).opacity))
+  await page.getByText("Mara takes it in").click()
+  await page.keyboard.type("x")
+  await until("the tabs leave", async () => (await seen()) === 0)
+  await page.mouse.move(500, 300)
+  await until("and come back", async () => (await seen()) === 1)
+})
+
+const askHere = async (page, question) => {
+  await page.getByText("Mara takes it in").click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type(`@nessa ${question}`)
+  await page.keyboard.press("Enter")
+  await page.locator(".cr-option").nth(2).waitFor()
+}
+
+inStudio("@nessa offers a few options, and the one chosen takes the question's place", "#/script/s1/e3", async (page) => {
+  const before = await written(page)
+  const count = await page.locator(".st-words").innerText()
+  await askHere(page, "what happens?")
+  assert.equal(await page.locator(".st-words").innerText(), count, "a question is not counted as the script")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  const at = before.indexOf("Mara takes it in") + 1
+  const after = await written(page)
+  assert.deepEqual(after, [...before.slice(0, at), "The phone rings, and nobody moves.", "Mara: Leave it.", ...before.slice(at)])
+  await page.keyboard.press("Control+z")
+  await until("undo brings the question back, with its options", async () => (await written(page))[at] === "@nessa what happens?" && (await page.locator(".cr-option").count()) === 3)
+  const first = await page.locator(".cr-option").first().innerText()
+  await button(page, "Show others").click()
+  await until("others are offered", async () => (await page.locator(".cr-option").count()) === 3 && (await page.locator(".cr-option").first().innerText()) !== first)
+  await button(page, "Never mind").click()
+  assert.deepEqual((await written(page)).filter(Boolean), before)
+  await choose(page, "Page", "Edit")
+  assert.equal(await page.getByText("@nessa").count(), 0)
+})
+
+inStudio("the name is kept for Nessa, and a question stays while other things are written", "#/script/s1/e3", async (page) => {
+  await page.getByText("Mara takes it in").click()
+  await page.keyboard.press("End")
+  await type(page, "", "@ne")
+  await page.getByRole("option", { name: /^Nessa/ }).waitFor()
+  assert.equal(await page.getByRole("option").count(), 1)
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("a line for Idris")
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Nessa: I am not a character.")
+  await page.locator(".cr-option").nth(2).waitFor()
+  assert.match(await page.locator(".cr-option").first().innerText(), /^Idris/)
+  const now = await written(page)
+  assert.equal(now[now.indexOf("@nessa a line for Idris") + 1], "Nessa: I am not a character.")
+  await page.getByRole("complementary", { name: "Sidebar" }).getByRole("button", { name: "Characters" }).click()
+  await page.getByRole("heading", { name: "Characters" }).waitFor()
+  assert.equal(await page.getByRole("button", { name: "Nessa", exact: true }).count(), 0)
+})
+
+inStudio("what is set aside is all in one place, by episode, and goes back from there", "#/script/s1/e3", async (page) => {
+  await askHere(page, "where are they?")
+  const option = page.locator(".cr-option").first()
+  const words = await option.locator(".cr-option-text").innerText()
+  await option.hover()
+  await option.getByRole("button", { name: "Set aside" }).click()
+  await option.getByRole("button", { name: "Already set aside" }).waitFor()
+  await page.getByRole("complementary", { name: "Sidebar" }).getByRole("button", { name: "Season 1" }).click()
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Story" }).click()
+  await page.getByText("The light goes out.").click({ clickCount: 3 })
+  await button(page.getByRole("toolbar", { name: "Selection" }), "Set aside").click()
+  await button(page, "See all").click()
+  const groups = page.locator(".st-aside section")
+  await until("both are there", async () => (await groups.locator("h2 button").allInnerTexts()).join() === "The wrong light,Story")
+  await choose(page, "Season", "Season 1")
+  await choose(page, "Episode", "3  The wrong light")
+  await until("only that episode", async () => (await groups.count()) === 1)
+  await groups.getByText(words).hover()
+  await button(page, "Put back").click()
+  await reads(page, [words])
+  await button(page, "Back").click()
+  await page.getByText("Nothing from this episode.").waitFor()
 })
 
 inStudio("only the page is left when asked, and the line being written stays near the middle", "#/script/s1/e3", async (page) => {
   await newScene(page)
   await page.keyboard.press("Control+.")
-  await until("everything else is gone", async () => (await page.locator(".st-top, .st-bar, .st-nav").evaluateAll((all) => all.filter((one) => one.checkVisibility()).length)) === 0)
+  await until("everything else is gone", async () => (await page.locator(".st-top, .st-within, .st-nav").evaluateAll((all) => all.filter((one) => one.checkVisibility({ visibilityProperty: true })).length)) === 0)
   await type(page, "Stairs", ...Array.from({ length: 14 }, (_, i) => `Step ${i + 1}.`))
   const at = await page.locator(".cr-block").last().boundingBox()
   assert(at.y > 250 && at.y < 520, `the line is at ${at.y}`)
   await page.keyboard.press("Escape")
-  await page.locator(".st-bar").waitFor()
+  await page.locator(".st-top").waitFor()
   await reads(page, ["Step 14."])
 })
 
@@ -904,9 +1013,10 @@ inStudio("a season is written on one page", "#/season/s1/-/-/story", async (page
   await button(page, "New episode").first().click()
   await type(page, "The hearing", "Everyone has to say it.", "June stands up.", "Bram sits down.")
   await reads(page, ["# The hearing", "Everyone has to say it.", "June stands up.", "Bram sits down."])
+  await more(page, "Episodes")
   await scenesList(page).getByRole("button", { name: /^7\s+The hearing/ }).waitFor()
   await button(page, "Open the script of episode 7").click()
-  await button(page, "Beside the page").click()
+  await more(page, "Plan")
   await has(page, "Goal", "Everyone has to say it.")
   await has(page, "What happens, 2", "Bram sits down.")
   await button(page, "Draft it from the plan").click()
@@ -919,7 +1029,7 @@ inStudio("an episode taken off the page keeps its scenes until it is put back", 
   await page.keyboard.press("Home")
   await page.keyboard.press("Backspace")
   await until("it is no longer an episode", async () => (await page.locator(heads).count()) === all.filter((one) => one.startsWith("# ")).length - 1)
-  await button(page, "Beside the page").click()
+  await more(page, "Set aside")
   const beside = page.getByRole("complementary", { name: "Beside the page" })
   await beside.getByText("The wrong light and its 4 scenes").waitFor()
   await beside.getByRole("button", { name: "Put back" }).click()
@@ -934,7 +1044,7 @@ inStudio("a new season opens ready to write, and undo takes it away", "#/inbox",
   await field(page, "Story").click()
   await page.keyboard.type("Ten years later.")
   await field(page, "Name of the season").click()
-  for (const name of ["Undo story", "Undo new season"]) await button(page, name).click()
+  for (const name of [/^Undo story/, /^Undo new season/]) await more(page, name)
   await until("a season that exists is shown", async () => (await field(page, "Name of the season").inputValue()) !== "Season 3")
 })
 
@@ -1166,7 +1276,7 @@ inStudio("a name shows a card on hover, and opens the person with command and cl
   assert.equal(await page.getByRole("tab").count(), 3)
 })
 
-const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .cr-writing, .st-version, .cr-sounds li, .st-project, .cr-media[data-view='row']"
+const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .cr-writing, .st-version, .cr-sounds li, .st-project, .st-kept, .cr-option, .cr-media[data-view='row']"
 const cramped = (page) => page.evaluate((selector) => [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility()).flatMap((node) => {
   const box = node.getBoundingClientRect()
   const text = [...node.querySelectorAll("svg, span, b, button")].filter((one) => one.tagName === "svg" || (one.textContent && !one.children.length)).map((one) => one.getBoundingClientRect()).filter(({ width }) => width > 0)
@@ -1243,13 +1353,13 @@ const run = async ({ name, run, size, at }, i) => {
     await page.close()
   }
 }
-const queue = checks.filter(({ name }) => wanted.some((words) => name.toLowerCase().includes(words))).map((one, i) => [one, i])
+const queue = checks.filter(({ name }) => wanted.some((words) => name.toLowerCase().includes(words))).map((one, i) => [one, i]).filter((_, i) => i % parts === part)
 assert(queue.length, "no check has that name")
 let failed = 0
 const together = (list, pages) => Promise.all(Array.from({ length: pages }, async () => {
   for (let next = list.shift(); next; next = list.shift()) if (!(await run(...next))) failed += 1
 }))
-await together(queue.filter(([{ at }]) => at === "#bench"), 4)
+await together(queue.filter(([{ at }]) => at === "#bench"), parts > 1 ? 2 : 4)
 await together(queue.filter(([{ at }]) => at !== "#bench"), 1)
 await browser.close()
 server.close()

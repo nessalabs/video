@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Block } from "./page.ts"
-import { blocksOf, scenesOf, storyBlocks, storyOf, type PageScene, type Story } from "./script-page.ts"
+import { asksOn, blocksOf, saidOn, scenesOf, storyBlocks, storyOf, type PageScene, type Story, withAsks } from "./script-page.ts"
 
 let made = 0
 const fresh = () => `n${(made += 1)}`
@@ -88,3 +88,26 @@ test("every small story becomes episodes, and back", () => {
   grow([])
   assert(pages > 1500, `${pages} pages`)
 })
+
+function kept(find: typeof asksOn): string | null {
+  const ask = (ref: string): Block => ({ kind: "ask", text: `ask ${ref}`, who: null, ref })
+  const pages: (readonly Block[])[] = []
+  const grow = (page: readonly Block[]) => {
+    if (page.length > 1) pages.push(page)
+    if (page.length < 4) for (const block of [...pool, ask("q1"), ask("q2")]) if (!block.ref || !page.includes(block)) if (!(block.kind === "ask" && page.some(({ ref }) => ref === block.ref))) grow([...page, block])
+  }
+  grow([pool[0]!])
+  for (const page of pages) {
+    const scenes = scenesOf(saidOn(page), before, fresh)
+    const shown = blocksOf(scenes)
+    const again = withAsks(shown, find(page, shown))
+    if (JSON.stringify(plain(again)) !== JSON.stringify(plain(page))) return "a question stays where it was asked"
+    if (JSON.stringify(saidOn(again)) !== JSON.stringify(shown)) return "a question is no part of the script"
+    const moved = blocksOf([...scenes].reverse())
+    if (withAsks(moved, find(page, shown)).filter(({ kind }) => kind === "ask").length !== page.filter(({ kind }) => kind === "ask").length) return "a question moves with its scene"
+  }
+  return null
+}
+
+test("a question stays where it was asked, and is no part of the script", () => assert.equal(kept(asksOn), null))
+test("the search notices a question that wanders", () => assert.equal(kept((page, shown) => asksOn(page, shown).map((one) => ({ ...one, after: shown[0]!.ref }))), "a question stays where it was asked"))

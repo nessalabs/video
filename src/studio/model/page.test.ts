@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { TextSelection, type EditorState } from "prosemirror-state"
-import { backspace, blocksIn, enter, fromText, put, shownAs, start, tab, takeOut, toText, turn, typed, untab, words, type Block, type Press, type Rules } from "./page.ts"
+import { answered, backspace, blocksIn, enter, fromText, put, question, shownAs, start, tab, takeOut, toText, turn, typed, untab, words, type Block, type Press, type Rules } from "./page.ts"
 
 const speakers = [{ id: "m", name: "Mara Voss" }, { id: "j", name: "June Voss" }]
 let made = 0
@@ -22,6 +22,7 @@ function broken(before: EditorState, name: string, after: EditorState, headFirst
   if (Object.hasOwn(keys, name) && letters(was) !== letters(now)) return "keys lose no words"
   if (Object.hasOwn(keys, name) && was.filter(({ text, ref }) => text && !refs.includes(ref!)).length > Number(name === "backspace")) return "words keep their identity"
   if (Object.hasOwn(keys, name) && now.some(({ text, ref }) => { const old = was.find((one) => one.ref === ref && ref); return old && !old.text.includes(text) && !text.includes(old.text) })) return "words keep their identity"
+  if (name === "question" && (letters(was) !== letters(now) || now[after.selection.$from.index(0)]!.kind !== "ask")) return "asking loses no words"
   if (Object.hasOwn(keys, name) && now.length > was.length + 1) return "a key adds one block"
   return null
 }
@@ -29,8 +30,8 @@ function broken(before: EditorState, name: string, after: EditorState, headFirst
 function explore(presses: Keys, headFirst: boolean) {
   const own = rules(headFirst)
   const seen = new Set<string>()
-  const key = (state: EditorState) => JSON.stringify([blocksIn(state.doc).map(({ kind, text, who }) => [kind[0], text, who]), state.selection.from])
-  let edge = [start([], own), start([block("head", "a"), block("text", "b"), block("said", "c", "m"), block("said", "d", "j")], own)]
+  const key = (state: EditorState) => JSON.stringify([blocksIn(state.doc).map(({ kind, text, who }) => [kind, text, who]), state.selection.from])
+  let edge = [start([], own), start([block("head", "a"), block("text", "b"), block("said", "c", "m"), block("said", "d", "j")], own), start([block("head", "a"), block("ask", "b"), block("text", "c")], own)]
   while (edge.length) {
     const next: EditorState[] = []
     for (const state of edge) {
@@ -40,6 +41,7 @@ function explore(presses: Keys, headFirst: boolean) {
         ...Object.entries(presses).map(([name, press]): [string, EditorState] => [name, state.applyTransaction((press as Press)(state, own) ?? state.tr).state]),
         ["type", state.apply(state.tr.insertText("x"))],
         ["scene", state.apply(turn(state, "head"))],
+        ["question", state.apply(question(state, state.selection.$from.parentOffset))],
         ["cut", state.apply(state.tr.setSelection(TextSelection.create(state.doc, spots[0]!, spots[spots.length - 1]!)).deleteSelection())],
         ...spots.map((at): [string, EditorState] => ["click", state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)))]),
       ]
@@ -155,3 +157,30 @@ test("an empty block being written stays, though nothing else knows of it yet", 
 })
 
 test("words are counted", () => assert.equal(words([block("text", "Mara’s boat, at 5 o'clock.")]), 5))
+
+test("@nessa and a space starts a question, and only at the start of a paragraph or a line", () => {
+  assert.deepEqual(blocksIn(press(start([], own), "A", enter, "@nessa what now?").doc).map(({ kind, text }) => [kind, text]), [["head", "A"], ["ask", "what now?"]])
+  assert.deepEqual(blocksIn(press(start([], own), "A", enter, "@Nessa Mara: who?").doc)[1]!.text, "Mara: who?")
+  assert.equal(blocksIn(press(start([], own), "A", enter, "I met @nessa once").doc)[1]!.kind, "text")
+  const before = press(start([block("head", "A"), block("text", "Mara walks.")], own), "")
+  const front = before.apply(before.tr.setSelection(TextSelection.create(before.doc, 4)))
+  assert.deepEqual(blocksIn(press(front, "@nessa ").doc).map(({ kind, text }) => [kind, text]), [["head", "A"], ["text", "Mara walks."], ["ask", ""]])
+})
+
+test("an option takes the question's place, and nothing else moves", () => {
+  for (const at of [1, 2, 3]) for (const more of added) {
+    const page = [block("head", "ab"), block("text", "cd"), block("said", "ef", "m")]
+    const state = start([...page.slice(0, at), block("ask", "why", null, "q"), ...page.slice(at)], own)
+    const after = blocksIn(state.apply(answered(state, "q", more)!).doc).map(({ kind, text, who }) => [kind, text, who])
+    assert.deepEqual(after, [...page.slice(0, at), ...more, ...page.slice(at)].map(({ kind, text, who }) => [kind, text, who]))
+    assert.equal(answered(state, "gone", more), null)
+  }
+  const state = start([block("head", "ab"), block("ask", "why", null, "q")], own)
+  assert.deepEqual(blocksIn(state.apply(answered(state, "q", [])!).doc).map(({ kind, text }) => [kind, text]), [["head", "ab"], ["text", ""]])
+})
+
+test("a copied question comes back a question, and is not counted as words", () => {
+  const all = [block("text", "One."), block("ask", "what now?")]
+  assert.deepEqual(fromText(toText(all, () => ""), () => null), all)
+  assert.equal(words(all), 1)
+})

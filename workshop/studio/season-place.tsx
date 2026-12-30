@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react"
-import { useContext, useEffect, useMemo, useRef, type KeyboardEvent } from "react"
+import { useContext, useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react"
 import { Button, IconButton, walkLines, Writing, type PageHandle } from "../../src/index.ts"
 import { sceneStage } from "../../src/studio/model/shot-life.ts"
 import { AssetRows } from "./asset-places.tsx"
@@ -23,7 +23,7 @@ function onward(event: KeyboardEvent<HTMLTextAreaElement>) {
   all[all.indexOf(event.currentTarget) + 1]?.focus()
 }
 
-export function SeasonPlace({ store, season, section, active, asked, onAsked }: { store: ReturnType<typeof useShow>; season: Season; section: string; active: boolean; asked: string | null; onAsked: () => void }) {
+export function SeasonPlace({ store, season, section, active, episodes, asked, onAsked }: { store: ReturnType<typeof useShow>; season: Season; section: string; active: boolean; episodes: ReactNode; asked: string | null; onAsked: () => void }) {
   const { show, settle } = store
   const { go } = useContext(Around)
   const page = useRef<PageHandle>(null)
@@ -45,18 +45,21 @@ export function SeasonPlace({ store, season, section, active, asked, onAsked }: 
     page.current?.reveal(to, true)
     if (asked) onAsked()
   }, [asked, season.episodes.length, section])
+  const title = <h1 className="title"><Writing className="title" label="Name of the season" value={season.name} onChange={(event) => set("season name", (now) => ({ ...now, name: oneLine(event.target.value) }))} onKeyDown={onward} onBlur={settle} /></h1>
   const header = (
     <header className="st-title">
-      <h1 className="title"><Writing className="title" label="Name of the season" value={season.name} onChange={(event) => set("season name", (now) => ({ ...now, name: oneLine(event.target.value) }))} onKeyDown={onward} onBlur={settle} /></h1>
+      {title}
       <Writing label="Theme of the season" value={season.theme} placeholder="What it is about" onChange={(event) => set("theme", (now) => ({ ...now, theme: event.target.value }))} onKeyDown={onward} onBlur={settle} />
     </header>
   )
   if (section === "story") return (
     <WriteDesk
+      store={store}
       active={active}
       name={season.name}
       hold={page}
-      header={header}
+      header={title}
+      episodes={episodes}
       cuts={{
         texts: season.cuts ?? [],
         onTexts: (name, change) => edit(name, (now) => ({ ...now, cuts: change(now.cuts ?? []) })),

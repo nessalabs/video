@@ -41,6 +41,8 @@ stateDiagram-v2
 - Every line has a speaker, and nothing else does.
 - A written block keeps its identity when its neighbours change.
 - Words set aside are exactly the words that were selected.
+- Nothing stands above the page. What stands around it fades while a person types, and comes back when they move the pointer.
+- `@nessa` starts [a question](ask-on-the-page.md), which is not part of the script.
 
 ## The page and the show
 

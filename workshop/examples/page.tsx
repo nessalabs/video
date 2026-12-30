@@ -24,6 +24,10 @@ export default () => {
         hints={{ head: "Where it is", lead: "What happens", text: "What we see, or a name and a colon", said: "What they say" }}
         number={(at) => at + 1}
         sayer={(who) => <><Avatar name={name(who)} /><b className="cr-person">{name(who)}</b></>}
+        onAsk={async () => [
+          [{ kind: "text", text: "The phone rings, and nobody moves.", who: null, ref: null }],
+          [{ kind: "said", text: "Then who was it?", who: "june", ref: null }],
+        ]}
         fresh={() => `new-${(made.current += 1)}`}
       />
     </div>

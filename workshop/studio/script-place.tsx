@@ -1,10 +1,10 @@
-import { Plus } from "lucide-react"
+import { Plus, X } from "lucide-react"
 import { useContext, useEffect, useRef, useState } from "react"
-import { Button, FloatingBox, IconButton, LineList, Menu, MentionBox, Pacing, Select, Writing, type PageHandle } from "../../src/index.ts"
+import { Button, FloatingBox, IconButton, LineList, Menu, MentionBox, Pacing, Writing, type PageHandle } from "../../src/index.ts"
 import { looksLikeScript } from "../../src/studio/model/script.ts"
 import { draftScenes } from "./drafting.ts"
 import { Around, Face, listed, Person } from "./people.tsx"
-import { characterOf, editEpisode, inEpisode, label, lengthOf, newId, numberOf, second, type Episode } from "./show.ts"
+import { characterOf, editEpisode, firstName, inEpisode, label, lengthOf, newId, second, type Episode } from "./show.ts"
 import type { useShow } from "./store.ts"
 import { WriteDesk } from "./write-desk.tsx"
 import { blankScene, drawn, meet, putScenes, scriptBlocks, writeScript } from "./writing.ts"
@@ -71,20 +71,14 @@ export function ScriptPlace({ store, episode, active, asked, onAsked }: { store:
   const planned = episode.happens.filter(Boolean)
   return (
     <WriteDesk
+      store={store}
       active={active}
       name={episode.title}
       hold={page}
       length={episode.scenes.length ? time(lengthOf(episode.scenes.flatMap(({ shots }) => shots))) : undefined}
       cuts={{ texts: episode.cuts ?? [], onTexts: (name, edit) => change(name, (all) => editEpisode(all, episode.id, (now) => ({ ...now, cuts: edit(now.cuts ?? []) }))) }}
-      header={
-        <header className="st-title">
-          <div className="st-title-row">
-            <h1 className="title st-numbered"><span>{numberOf(show, episode.id)}</span><Writing className="title" label="Title" value={episode.title} onChange={(event) => set("title", (now) => ({ ...now, title: event.target.value.replace(/\n/g, " ") }))} onBlur={settle} /></h1>
-            {cast.length > 1 && <Select look="bare" label="Show lines of" value={wanted ?? "everyone"} options={[{ value: "everyone", name: "Everyone" }, ...cast.map((id) => ({ value: id, name: characterOf(show, id)?.name ?? id }))]} onChange={setOnly} />}
-          </div>
-          <Writing label="Theme" value={episode.theme} placeholder="What it is about" onChange={(event) => set("theme", (now) => ({ ...now, theme: event.target.value }))} onBlur={settle} />
-        </header>
-      }
+      header={<h1 className="title"><Writing className="title" label="Title" value={episode.title} placeholder="Title" onChange={(event) => set("title", (now) => ({ ...now, title: event.target.value.replace(/\n/g, " ") }))} onBlur={settle} /></h1>}
+      corner={wanted && <Button look="bare" aria-label="Show everyone" icon={<X aria-hidden />} onClick={() => setOnly("everyone")}>{`${firstName(characterOf(show, wanted)!)}’s lines`}</Button>}
       page={{
         label: "Script",
         blocks,
@@ -102,7 +96,13 @@ export function ScriptPlace({ store, episode, active, asked, onAsked }: { store:
         },
         sayer: (who, give) => (
           <>
-            <Menu items={[...cast, ...show.characters.map(({ id }) => id).filter((id) => !cast.includes(id))].map((id) => ({ name: characterOf(show, id)!.name, icon: <Face id={id} size="small" />, onSelect: () => give(id) }))}>
+            <Menu
+              items={[
+                wanted === who ? { name: "Show everyone", onSelect: () => setOnly("everyone") } : { name: `Only ${firstName(characterOf(show, who)!)}’s lines`, onSelect: () => setOnly(who) },
+                "divider",
+                ...[...cast, ...show.characters.map(({ id }) => id).filter((id) => !cast.includes(id))].filter((id) => id !== who).map((id) => ({ name: characterOf(show, id)!.name, icon: <Face id={id} size="small" />, onSelect: () => give(id) })),
+              ]}
+            >
               <button type="button" className="st-says" aria-label={`Said by ${characterOf(show, who)?.name}`}><Face id={who} /></button>
             </Menu>
             <Person id={who} />
@@ -111,13 +111,15 @@ export function ScriptPlace({ store, episode, active, asked, onAsked }: { store:
       }}
       plan={
         <div className="st-plan">
-          <h2 className="heading">Goal</h2>
+          <h3 className="label">About</h3>
+          <Writing label="Theme" value={episode.theme} placeholder="What it is about" onChange={(event) => set("theme", (now) => ({ ...now, theme: event.target.value }))} onBlur={settle} />
+          <h3 className="label">Goal</h3>
           <Writing label="Goal" value={episode.goal} placeholder="What has changed by the end" onChange={(event) => set("goal", (now) => ({ ...now, goal: event.target.value }))} onBlur={settle} />
-          <h2 className="heading">What happens</h2>
+          <h3 className="label">What happens</h3>
           <LineList label="What happens" lines={episode.happens} add="Add what happens" placeholder="The first thing that happens" onChange={(happens, typing) => change("what happens", (all) => editEpisode(all, episode.id, (now) => ({ ...now, happens })), typing ? `${episode.id}:happens` : undefined)} onDone={settle} />
           {episode.scenes.length > 0 && (
             <>
-              <h2 className="heading">Pacing</h2>
+              <h3 className="label">Pacing</h3>
               <Pacing scenes={episode.scenes.map((scene, i) => ({ id: scene.id, name: `${i + 1}`, length: lengthOf(scene.shots), tension: episode.tension[i] ?? 0.5, value: "" }))} onPick={(id) => page.current?.reveal(id)} />
             </>
           )}

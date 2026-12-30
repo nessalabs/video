@@ -73,8 +73,8 @@ stateDiagram-v2
   NoSections --> Everything: wider
 ```
 
-- The sidebar runs the full height beside the tabs, so opening it moves them right. The open thing's sections belong to the page and stand inside it.
-- The open thing's sections go first. They move into a row above the page.
+- The sidebar runs the full height beside the tabs, so opening it moves them right. A script's scenes belong to the page and stand inside it, and go first when there is no room.
+- The sections of a character, an asset or a season are tabs above the page. They stay there while it scrolls, with the sidebar open or not.
 - When the sidebar and the agent cannot both stay, the one opened last is shown. Closing it brings the other back.
 - Where a panel takes the page's place, picking something closes it.
 

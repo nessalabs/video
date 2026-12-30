@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { desk, here, inbox, needsEpisode, needsOpen, remembered, same, step, type Desk, type DeskEvent, type Kind, type Place, type Seasons } from "./places.ts"
 
 const seasons: Seasons = [{ id: "s1", episodes: ["a", "b"] }, { id: "s2", episodes: [] }]
-const kinds: Kind[] = ["inbox", "season", "edit", "script", "characters", "character", "assets", "asset", "create"]
+const kinds: Kind[] = ["inbox", "season", "edit", "script", "characters", "character", "assets", "asset", "aside", "create"]
 const events: DeskEvent[] = [
   ...kinds.flatMap((kind): DeskEvent[] => [{ type: "go", kind }, { type: "go", kind, open: "mara" }]),
   { type: "go", kind: "character", open: "mara", inNewTab: true },

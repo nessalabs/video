@@ -63,6 +63,8 @@ import ExportRow from "../examples/export-row.tsx"
 import exportRowCode from "../examples/export-row.tsx?raw"
 import TabStrip from "../examples/tab-strip.tsx"
 import tabStripCode from "../examples/tab-strip.tsx?raw"
+import Options from "../examples/options.tsx"
+import optionsCode from "../examples/options.tsx?raw"
 import SideList from "../examples/side-list.tsx"
 import sideListCode from "../examples/side-list.tsx?raw"
 import RowList from "../examples/row-list.tsx"
@@ -116,6 +118,7 @@ export const catalogue: readonly { name: string; items: readonly Item[] }[] = [
     name: "Getting around",
     items: [
       { name: "Tab strip", id: "tab-strip", layout: "form", note: "A new tab opens the inbox. Delete closes one.", Example: TabStrip, code: tabStripCode },
+      { name: "Options", id: "options", layout: "form", note: "", Example: Options, code: optionsCode },
       { name: "Side list", id: "side-list", layout: "form", note: "", Example: SideList, code: sideListCode },
       { name: "Row list", id: "row-list", layout: "wide", note: "A name and a few short values. Actions show on hover.", Example: RowList, code: rowListCode },
       { name: "Scene list", id: "scene-list", layout: "form", note: "Click picks a shot, double-click opens its scene, right-click for the rest.", Example: SceneList, code: sceneListCode },

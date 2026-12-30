@@ -3,12 +3,14 @@ import { keymap } from "prosemirror-keymap"
 import { Plugin, TextSelection, type EditorState, type Transaction } from "prosemirror-state"
 import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view"
 import type { Node } from "prosemirror-model"
-import { Scissors, UserPlus } from "lucide-react"
+import { Bot, Scissors, UserPlus } from "lucide-react"
 import { useEffect, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState, type ReactNode, type Ref } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { Button } from "../controls/button.tsx"
 import { Select } from "../controls/menu.tsx"
-import { backspace, blockOf, blocksIn, enter, fromText, named, put, shownAs, start, tab, takeOut, toText, turn, typed, untab, type Block, type BlockKind, type Press, type Rules, type Speaker } from "./model/page.ts"
+import { Options } from "./options.tsx"
+import { noAsks, showing, step, type Option } from "./model/ask.ts"
+import { answered, backspace, blockOf, blocksIn, enter, fromText, helper, named, put, question, shownAs, start, tab, takeOut, toText, turn, typed, untab, type Block, type BlockKind, type Press, type Rules, type Speaker } from "./model/page.ts"
 
 export type { Block, BlockKind } from "./model/page.ts"
 export type PageSpeaker = Speaker & { note?: string; picture?: ReactNode }
@@ -20,6 +22,8 @@ export type PageProps = {
   onSettle?: () => void
   onAside?: (text: string) => void
   onMeet?: (name: string) => string
+  onAsk?: (question: string, page: readonly Block[], at: number, turn: number) => Promise<readonly Option[]>
+  aside?: readonly string[]
   speakers?: readonly PageSpeaker[]
   headFirst?: boolean
   headName: string
@@ -34,7 +38,7 @@ export type PageProps = {
   ref?: Ref<PageHandle>
 }
 
-const listen = new Set(["note", "notes", "later", "then", "sound", "music", "title", "cut", "super", "caption", "and", "but", "remember", "listen", "look", "wait", "no", "yes"])
+const listen = new Set([helper.id, "note", "notes", "later", "then", "sound", "music", "title", "cut", "super", "caption", "and", "but", "remember", "listen", "look", "wait", "no", "yes"])
 const introduced = /^@?(\p{Lu}[\p{L}'’.-]*(?: \p{Lu}[\p{L}'’.-]*){0,2}): (\S.*)$/u
 const asking = /(^|\s)@([\p{L}'’-]*)$/u
 
@@ -42,6 +46,7 @@ class BlockView implements NodeView {
   dom = document.createElement("div")
   aside = document.createElement("div")
   who = document.createElement("div")
+  under = document.createElement("div")
   contentDOM: HTMLElement
   constructor(public node: Node, readonly at: () => number | undefined, readonly views: Set<BlockView>) {
     const { kind } = blockOf(node)
@@ -51,8 +56,9 @@ class BlockView implements NodeView {
     this.who.className = "cr-block-who"
     this.contentDOM = document.createElement(kind === "head" ? "h2" : "p")
     this.contentDOM.className = "cr-block-text"
-    for (const part of [this.aside, this.who]) part.contentEditable = "false"
-    this.dom.append(this.aside, ...(kind === "said" ? [this.who] : []), this.contentDOM)
+    this.under.className = "cr-block-under"
+    for (const part of [this.aside, this.who, this.under]) part.contentEditable = "false"
+    this.dom.append(this.aside, ...(kind === "said" || kind === "ask" ? [this.who] : []), this.contentDOM, ...(kind === "ask" ? [this.under] : []))
     views.add(this)
     this.name()
   }
@@ -87,7 +93,7 @@ function hinted(state: EditorState, { hints, only }: PageProps) {
     if (only && kind === "head") inside = false
     const off = !!only && kind !== "head" && who !== only
     const lone = kind === "text" && all[i - 1]?.kind === "head" && all[i + 1]?.kind !== "text" && all[i + 1]?.kind !== "said"
-    const hint = text ? null : kind === "head" ? hints.head : kind === "said" ? (hints.said ?? "") : i === caretBlock(state) || lone ? (all[i - 1]?.kind === "head" ? hints.lead : hints.text) : null
+    const hint = text ? null : kind === "head" ? hints.head : kind === "said" ? (hints.said ?? "") : kind === "ask" ? "What happens next?" : i === caretBlock(state) || lone ? (all[i - 1]?.kind === "head" ? hints.lead : hints.text) : null
     if (hint === null && !off) return
     marks.push(Decoration.node(at, at + node.nodeSize, { ...(hint === null ? {} : { "data-hint": "", style: `--hint: ${JSON.stringify(hint)}` }), ...(off ? { "data-off": "" } : {}) }))
   })
@@ -108,14 +114,19 @@ export function Page(props: PageProps) {
   const [over, setOver] = useState<BlockView | null>(null)
   const [ask, setAsk] = useState<Asking | null>(null)
   const [picked, setPicked] = useState(0)
+  const [asks, tell] = useReducer(step, noAsks)
+  const asksNow = useRef(asks)
+  asksNow.current = asks
+  const [chosen, setChosen] = useState<{ id: string; at: number } | null>(null)
   const [bar, setBar] = useState<{ x: number; y: number; kind: BlockKind } | null>(null)
   const silent = useRef(false)
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const rules = useRef<Rules>({ headFirst: !!props.headFirst, speakers: () => (now.current.headFirst ? (now.current.speakers ?? []) : []), fresh: () => now.current.fresh() })
   const found = ask ? speakers.filter(({ name }) => name.split(" ").some((part) => part.toLowerCase().startsWith(ask.find.toLowerCase()))) : []
-  const newcomer = ask && ask.start && ask.find && props.onMeet && !named(speakers, ask.find) ? ask.find.replace(/^./, (letter) => letter.toUpperCase()) : null
-  const choices = [...found.map((one) => ({ id: one.id, name: one.name, note: one.note, picture: one.picture })), ...(newcomer ? [{ id: null, name: newcomer, note: "New", picture: <UserPlus aria-hidden /> }] : [])]
+  const nessa = ask && props.onAsk && helper.id.startsWith(ask.find.toLowerCase())
+  const newcomer = ask && ask.start && ask.find && props.onMeet && !nessa && !named(speakers, ask.find) ? ask.find.replace(/^./, (letter) => letter.toUpperCase()) : null
+  const choices = [...(nessa ? [{ id: helper.id, name: helper.name, note: "Ideas", picture: <Bot aria-hidden /> }] : []), ...found.map((one) => ({ id: one.id, name: one.name, note: one.note, picture: one.picture })), ...(newcomer ? [{ id: null, name: newcomer, note: "New", picture: <UserPlus aria-hidden /> }] : [])]
   const at = Math.min(picked, choices.length - 1)
 
   const send = (tr: Transaction | null) => {
@@ -138,6 +149,7 @@ export function Page(props: PageProps) {
     const met = new Map<string, string>()
     if (!now.current.headFirst) return fromText(text, () => null)
     return fromText(text, (name) => {
+      if (name.toLowerCase() === helper.id) return null
       const known = named(now.current.speakers ?? [], name)?.id ?? met.get(name.split(" ")[0]!.toLowerCase())
       if (known || !now.current.onMeet) return known ?? null
       const id = now.current.onMeet(name)
@@ -161,11 +173,54 @@ export function Page(props: PageProps) {
     const known = named(now.current.speakers ?? [], name)?.id ?? now.current.onMeet(name)
     send(turn(state, "said", known, words))
   }
+  const consult = (id: string, text: string, again = false) => {
+    const wanted = now.current.onAsk
+    if (!wanted || !text.trim() || (!again && showing(asksNow.current, id, text).phase !== "writing")) return false
+    const next = step(asksNow.current, { type: "ask", id, question: text })
+    if (next === asksNow.current) return false
+    asksNow.current = next
+    tell({ type: "ask", id, question: text })
+    setChosen(null)
+    const page = blocksIn(view.current!.state.doc)
+    void wanted(text.trim(), page, page.findIndex(({ ref }) => ref === id), next.turn).then((options) => tell({ type: "answer", id, turn: next.turn, options }))
+    return true
+  }
+  const resolve = (id: string, option: Option) => {
+    now.current.onSettle?.()
+    if (send(answered(view.current!.state, id, option))) now.current.onSettle?.()
+    setChosen(null)
+    view.current!.focus()
+  }
+  const inAsk = () => {
+    const block = blockOf(view.current!.state.selection.$from.parent)
+    return block.kind === "ask" && block.ref ? { id: block.ref, text: block.text, now: showing(asksNow.current, block.ref, block.text) } : null
+  }
+  const onward = () => {
+    const at = inAsk()
+    if (!at) return false
+    if (at.now.phase === "offered" && chosen?.id === at.id) return (resolve(at.id, at.now.options[chosen.at]!), true)
+    return consult(at.id, at.text)
+  }
+  const along = (by: 1 | -1) => {
+    const at = inAsk()
+    if (at?.now.phase !== "offered") return false
+    const next = (chosen?.id === at.id ? chosen.at : -1) + by
+    if (next < -1 || next >= at.now.options.length || (next < 0 && chosen?.id !== at.id)) return false
+    setChosen(next < 0 ? null : { id: at.id, at: next })
+    return true
+  }
+  const pressed = useRef({ onward, along })
+  pressed.current = { onward, along }
   const take = (choice: (typeof choices)[number]) => {
     const { state } = view.current!
+    if (choice.id === helper.id) {
+      send(question(state, ask!.from - state.selection.$from.start()))
+      setAsk(null)
+      return view.current!.focus()
+    }
     const who = choice.id ?? now.current.onMeet!(choice.name)
     const block = blockOf(state.selection.$from.parent)
-    if (ask!.start && props.headFirst && block.kind !== "head") send(turn(state, "said", who, block.text.replace(/^@[\p{L}'’-]*\s*/u, "")))
+    if (ask!.start && props.headFirst && block.kind !== "head" && block.kind !== "ask") send(turn(state, "said", who, block.text.replace(/^@[\p{L}'’-]*\s*/u, "")))
     else send(state.tr.insertText(`${choice.name.split(" ")[0]} `, ask!.from, ask!.to))
     setAsk(null)
     view.current!.focus()
@@ -190,12 +245,12 @@ export function Page(props: PageProps) {
     const { $from, empty, from, to } = view.state.selection
     const box = frame.current!.getBoundingClientRect()
     const [, , find] = asking.exec($from.parent.textContent.slice(0, $from.parentOffset)) ?? []
-    if (empty && find !== undefined && (now.current.speakers?.length || now.current.onMeet) && view.hasFocus()) {
+    if (empty && find !== undefined && (now.current.speakers?.length || now.current.onMeet || now.current.onAsk) && view.hasFocus()) {
       const begins = from - find.length - 1
       const { left, top, bottom } = view.coordsAtPos(begins)
       const room = view.dom.closest("[data-scrolls]")?.getBoundingClientRect().bottom ?? innerHeight
       const spot = room - bottom > 276 ? { top: bottom - box.top + 4 } : { bottom: box.bottom - top + 4 }
-      setAsk((was) => (was?.find === find && was.from === begins ? was : (setPicked(0), { from: begins, to: from, find, start: $from.parentOffset === find.length + 1 && blockOf($from.parent).kind !== "head", x: left - box.left, ...spot })))
+      setAsk((was) => (was?.find === find && was.from === begins ? was : (setPicked(0), { from: begins, to: from, find, start: $from.parentOffset === find.length + 1 && /text|said/.test(blockOf($from.parent).kind), x: left - box.left, ...spot })))
     } else setAsk(null)
     if (empty || !now.current.onAside || !view.hasFocus()) return setBar(null)
     const [top, end] = [view.coordsAtPos(from), view.coordsAtPos(to, -1)]
@@ -206,11 +261,11 @@ export function Page(props: PageProps) {
   useLayoutEffect(() => {
     const open: EditorView = new EditorView(place.current!, {
       state: start(now.current.blocks, rules.current, [
-        keymap({ Enter: () => (introduce(), press(enter)()), Tab: press(tab), "Shift-Tab": press(untab), Backspace: press(backspace), "Mod-Backspace": press(backspace), "Mod-Alt-x": cut, "Shift-Enter": () => send(open.state.tr.insertText("\n").scrollIntoView()) }),
+        keymap({ Enter: () => pressed.current.onward() || (introduce(), press(enter)()), ArrowDown: () => pressed.current.along(1), ArrowUp: () => pressed.current.along(-1), Tab: press(tab), "Shift-Tab": press(untab), Backspace: press(backspace), "Mod-Backspace": press(backspace), "Mod-Alt-x": cut, "Shift-Enter": () => send(open.state.tr.insertText("\n").scrollIntoView()) }),
         keymap(baseKeymap),
         new Plugin({ props: { decorations: (state) => hinted(state, now.current) } }),
       ]),
-      nodeViews: Object.fromEntries(["head", "prose", "said"].map((name) => [name, (node: Node, _: EditorView, at: () => number | undefined) => new BlockView(node, at, views.current)])),
+      nodeViews: Object.fromEntries(["head", "prose", "said", "ask"].map((name) => [name, (node: Node, _: EditorView, at: () => number | undefined) => new BlockView(node, at, views.current)])),
       attributes: { "aria-label": now.current.label, role: "textbox", "aria-multiline": "true", spellcheck: "true", class: "cr-page-text" },
       handleKeyDown: (_, event) => {
         const took = !event.isComposing && menu.current(event.key)
@@ -295,6 +350,10 @@ export function Page(props: PageProps) {
     silent.current = false
   }, [blocks])
   useEffect(() => {
+    const at = view.current?.hasFocus() ? inAsk() : null
+    if (at?.now.phase === "offered") (view.current!.nodeDOM(view.current!.state.selection.$from.before(1)) as HTMLElement | null)?.scrollIntoView({ block: "nearest" })
+  }, [asks])
+  useEffect(() => {
     const open = view.current
     if (open) open.dispatch(open.state.tr.setMeta("addToHistory", false))
   }, [props.only])
@@ -331,11 +390,27 @@ export function Page(props: PageProps) {
     <div className="cr-page" ref={frame} onPointerOver={(event) => setOver(order.find(({ dom }) => dom.contains(event.target as globalThis.Node)) ?? null)} onPointerLeave={() => setOver(null)}>
       <div ref={place} />
       {order.map((one, i) => {
-        const { kind, who, ref } = blockOf(one.node)
+        const { kind, who, ref, text } = blockOf(one.node)
         if (kind === "head") heads += 1
         return [
           kind === "head" && number && createPortal(<span className="cr-block-number">{number(heads)}</span>, one.aside, `n${i}`),
           kind !== "head" && one === over && ref && mark && createPortal(mark(ref), one.aside, `m${i}`),
+          kind === "ask" && createPortal(`@${helper.id}`, one.who, `w${i}`),
+          kind === "ask" && ref && createPortal(
+            <Options
+              now={showing(asks, ref, text)}
+              picked={chosen?.id === ref ? chosen.at : null}
+              onPicked={(at) => setChosen(at === null ? null : { id: ref, at })}
+              nameOf={nameOf}
+              isAside={(option) => !!props.aside?.includes(toText(option, nameOf))}
+              onUse={(option) => resolve(ref, option)}
+              onAside={props.onAside && ((option) => props.onAside!(toText(option, nameOf)))}
+              onAgain={() => consult(ref, text, true)}
+              onClose={() => resolve(ref, [])}
+            />,
+            one.under,
+            `o${i}`,
+          ),
           kind === "said" && who && sayer && createPortal(sayer(who, (next) => (props.onSettle?.(), send(view.current!.state.tr.setNodeAttribute(one.at()!, "who", next)), props.onSettle?.())), one.who, `w${i}`),
         ]
       })}
@@ -352,7 +427,7 @@ export function Page(props: PageProps) {
       )}
       {bar && (
         <div className="cr-page-bar cr-float" role="toolbar" aria-label="Selection" style={{ left: bar.x, top: bar.y }} onPointerDown={(event) => event.preventDefault()}>
-          <Select look="bare" label="This is" value={bar.kind} options={[{ value: "head", name: props.headName }, { value: "text", name: "What happens" }, ...(props.headFirst && speakers.length ? [{ value: "said", name: "Line" }] : [])]} onChange={(kind) => (send(turn(view.current!.state, kind as BlockKind, kind === "said" ? speakers[0]!.id : null)), view.current!.focus())} />
+          {bar.kind !== "ask" && <Select look="bare" label="This is" value={bar.kind} options={[{ value: "head", name: props.headName }, { value: "text", name: "What happens" }, ...(props.headFirst && speakers.length ? [{ value: "said", name: "Line" }] : [])]} onChange={(kind) => (send(turn(view.current!.state, kind as BlockKind, kind === "said" ? speakers[0]!.id : null)), view.current!.focus())} />}
           <Button look="bare" icon={<Scissors aria-hidden />} onClick={cut}>Set aside</Button>
         </div>
       )}
