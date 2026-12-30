@@ -40,3 +40,4 @@
 .gl-narrow { width: 220px; }
 .gl-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
 @media (max-width: 720px) { .gl { flex-direction: column; } .gl > nav { width: auto; } .gl-links { display: none; } .gl-colours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.gl-sounds { display: grid; gap: var(--space-3); width: 100%; }

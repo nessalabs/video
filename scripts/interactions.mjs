@@ -794,6 +794,51 @@ inStudio("the scene's timeline can be made shorter, and then scrolls down", "#/e
   await until("the last row is in view", () => lanes.evaluate((node) => node.scrollTop > 0 && node.scrollTop + node.clientHeight >= node.scrollHeight - 1))
 }, { width: 833, height: 685 })
 
+inStudio("sounds have their own tab: hear one, find one, add it where the playhead is", "#/edit/s1/e3/e3s1", async (page) => {
+  const list = page.getByRole("list", { name: "Sounds" })
+  const clip = (name) => inScene(page).locator(`.cr-clip[aria-label="${name}"]`)
+  const height = () => page.locator(".st-scene-time").evaluate((node) => node.offsetHeight)
+  const before = await height()
+  const rows = await page.locator(".st-scene-time .cr-track-header").count()
+  await page.getByRole("tab", { name: "Sounds" }).click()
+  assert.equal(await sceneLanes(page).isVisible(), false)
+  assert.equal(await height(), before)
+  await button(page, "Hear Rain").click()
+  await button(page, "Stop Rain").click()
+  await button(page, "Hear Rain").waitFor()
+  await page.keyboard.press("Delete")
+  await choose(page, "Kind of sound", "Boats")
+  assert.equal(await list.getByRole("listitem").count(), 4)
+  await choose(page, "Kind of sound", "All")
+  await page.getByLabel("Find or describe a sound").fill("wind")
+  assert.equal(await list.getByRole("listitem").count(), 1)
+  await button(page, "Add Wind").click()
+  await page.getByRole("heading", { name: "Wind" }).waitFor()
+  await clip("Wind").waitFor()
+  assert.equal(await inScene(page).locator(".cr-band").count(), 3)
+  assert.equal(await page.locator(".st-scene-time .cr-track-header").count(), rows + 1)
+}, { width: 833, height: 685 })
+
+inStudio("a sound that is not there can be made, and each one gets a place of its own", "#/edit/s1/e3/e3s1", async (page) => {
+  const add = async (words, name) => {
+    await page.getByRole("tab", { name: "Sounds" }).click()
+    await page.getByLabel("Find or describe a sound").fill(words)
+    await button(page, name).click()
+  }
+  const clip = (name) => inScene(page).locator(`.cr-clip[aria-label="${name}"]`)
+  const kettle = (await centre(clip("Kettle ticking"))).y - (await centre(clip("Waves outside"))).y
+  await add("rain on tin", "Make “rain on tin”")
+  await add("fire", "Add Fire")
+  await add("drone", "Add Drone")
+  const places = []
+  for (const name of ["Waves outside", "Kettle ticking", "Rain on tin", "Fire"]) places.push(Math.round((await centre(clip(name))).y))
+  assert.equal(new Set(places).size, 4)
+  assert.equal(places[1] - places[0], Math.round(kettle))
+  await inScene(page).getByText("Music 2").waitFor()
+  await button(page, "Undo sound").click()
+  await until("undo takes it away", async () => (await clip("Drone").count()) === 0)
+}, { width: 833, height: 685 })
+
 inStudio("scrolling away while a scene plays stays where it was put", "#/edit/s1/e3/e3s1", async (page) => {
   await zoomIn(page)
   const lanes = sceneLanes(page)
@@ -843,7 +888,7 @@ inStudio("a name shows a card on hover, and opens the person with command and cl
   assert.equal(await page.getByRole("tab").count(), 3)
 })
 
-const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .st-writing, .st-version, .st-project, .cr-media[data-view='row']"
+const lit = ".st-did button, .cr-row:not(.cr-row-head), .cr-side-item, .cr-scene, .cr-shot, .st-writing, .st-version, .cr-sounds li, .st-project, .cr-media[data-view='row']"
 const cramped = (page) => page.evaluate((selector) => [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility()).flatMap((node) => {
   const box = node.getBoundingClientRect()
   const text = [...node.querySelectorAll("svg, span, b, button")].filter((one) => one.tagName === "svg" || (one.textContent && !one.children.length)).map((one) => one.getBoundingClientRect()).filter(({ width }) => width > 0)
@@ -871,6 +916,8 @@ inStudio("a sound's versions light up whole", "#/edit/s1/e3/e3s1", async (page) 
   await page.locator(".st-scene-time .cr-clip").filter({ hasText: "Low strings" }).click()
   await page.getByRole("button", { name: "Make five versions" }).click()
   await page.locator(".st-version").first().hover()
+  assert.deepEqual([...new Set(await cramped(page))], [])
+  await page.getByRole("tab", { name: "Sounds" }).click()
   assert.deepEqual([...new Set(await cramped(page))], [])
 }, { width: 833, height: 685 })
 

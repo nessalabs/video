@@ -1,23 +1,22 @@
-import { ChevronLeft, ChevronRight, Plus, Redo2, Scissors, Trash2, Undo2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Redo2, Scissors, Trash2, Undo2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react"
-import { Chat, Divider, FocusWindow, IconButton, Menu, Select, Tabs, Timeline, timelineFit, timelineHeight, Transport, Viewer, ZoomControl } from "../../src/index.ts"
+import { Chat, Divider, FocusWindow, IconButton, Select, SoundList, Tabs, TextField, Timeline, timelineFit, timelineHeight, Transport, Viewer, ZoomControl } from "../../src/index.ts"
 import { ready, step, type Recording, type RecordingEvent } from "../../src/studio/model/camera-recording.ts"
 import { cameraAt } from "../stage/engine.ts"
 import { usePlayback } from "../editor/clock.ts"
-import { clipsOf, joinsOf, movedClip, setShot, splitShot, tracks, without } from "./clips.ts"
+import { clipsOf, joinsOf, movedClip, setShot, splitShot, without } from "./clips.ts"
 import { EditPanel, nudged, useHearing, type Chosen } from "./edit-panel.tsx"
 import { Finish } from "./finish.tsx"
 import { listed, personIn } from "./people.tsx"
-import { characterOf, editScene, editShot, firstName, lengthOf, newId, placed, rate, repicture, second, worldOf, type Cue, type Episode, type Scene, type SoundName } from "./show.ts"
+import { characterOf, editEpisode, editScene, editShot, firstName, lengthOf, placed, rate, repicture, second, worldOf, type Cue, type Episode, type Scene } from "./show.ts"
 import { usePeaks, useSounds } from "./sound.ts"
+import { cueFrom, kinds, library, nearest } from "./sounds.ts"
 import { layersAt, Stage, useStrips } from "./stage-view.tsx"
 import type { Talks } from "./talks.tsx"
 import type { useShow } from "./store.ts"
 import { useKeys, useRoom } from "./use.ts"
 
-const sounds: readonly { name: string; sound: SoundName; seconds: number }[] = [
-  { name: "Waves", sound: "waves", seconds: 6 }, { name: "Foghorn", sound: "foghorn", seconds: 3 }, { name: "Rope creak", sound: "creak", seconds: 2.5 }, { name: "Engine", sound: "engine", seconds: 5 }, { name: "Radio static", sound: "static", seconds: 4 }, { name: "Bell", sound: "bell", seconds: 1.5 },
-]
+const listedSounds = library.map((one) => ({ ...one, length: `${one.seconds} s` }))
 
 export type SceneWindowProps = { store: ReturnType<typeof useShow>; talks: Talks; episode: Episode; scene: Scene; startShot: string | null; startEdit: Chosen | null; onScene: (id: string) => void; onClose: () => void }
 
@@ -44,18 +43,22 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
   const pixels = zoom ?? fit
   const strips = useStrips(scene.shots, show)
   const peaks = usePeaks()
-  const { hear, stop } = useHearing()
+  const { hearing, hear, stop } = useHearing()
+  const [below, setBelow] = useState("timeline")
+  const [kind, setKind] = useState<(typeof kinds)[number]["value"]>("all")
+  const [find, setFind] = useState("")
 
   const { layers, dark, at: under } = useMemo(() => layersAt(all, Math.min(frame, length - 1)), [all, frame, length])
   const at = under ?? all[0]!
-  const { clips, heard } = useMemo(() => clipsOf(all, episode, offset, strips, peaks, (id) => firstName(characterOf(show, id)!)), [all, episode, offset, strips, peaks, show.characters])
+  const { clips, heard, tracks } = useMemo(() => clipsOf(all, episode, offset, strips, peaks, (id) => firstName(characterOf(show, id)!)), [all, episode, offset, strips, peaks, show.characters])
   useSounds(heard, frame, playing)
 
-  const rows = useMemo(() => tracks.filter(({ id }) => (id !== "effects-2" && id !== "music") || clips.some(({ track }) => track === id)), [clips])
-  const whole = timelineHeight(rows, 1)
+  const whole = timelineHeight(tracks, 1)
   const [tall, setTall] = useState<number | null>(null)
   const tallest = Math.max(120, high - 270)
   const lanes = Math.min(tall ?? whole, tallest)
+
+  const tallness = narrow ? whole : lanes
 
   const others = length - at.shot.length
   const [recording, setRecording] = useState<Recording>(() => ready(Math.max(second, scene.budget - others)))
@@ -149,8 +152,23 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
     if (playing || recordingNow) return
     setChosen((one) => (one.kind === "shot" && one.id !== shotId ? { kind: "shot", id: shotId } : one))
   }, [shotId, playing, recordingNow])
+  const soundAt = Math.min(frame, length - 12)
+  const listen = (id: string | null) => {
+    if (!id) return stop()
+    setPlaying(false)
+    hear(id, cueFrom(id, 0), 1)
+  }
+  const add = (cue: Cue) => {
+    stop()
+    const music = library.some(({ id, kind }) => id === cue.sound && kind === "music")
+    change("sound", (one) => (music ? editEpisode(one, episode.id, (now) => ({ ...now, music: [...now.music, { ...cue, at: cue.at + offset }] })) : editScene(one, scene.id, (now) => ({ ...now, effects: [...now.effects, cue] }))))
+    setChosen({ kind: "cue", id: cue.id })
+    setSide("edit")
+    setFind("")
+    setBelow("timeline")
+  }
   const split = () => change("split", (one) => splitShot(one, scene, at.shot.id, frame - at.start))
-  useKeys(true, { frame, length, playing, seek, setPlaying, undo: store.undo, redo: store.redo, more: { s: split, Delete: drop, Backspace: drop } })
+  useKeys(true, { frame, length, playing, seek, setPlaying, undo: store.undo, redo: store.redo, more: below === "timeline" ? { s: split, Delete: drop, Backspace: drop } : {} })
 
   const number = episode.scenes.indexOf(scene)
   const neighbour = (by: number) => episode.scenes[number + by]
@@ -208,43 +226,57 @@ export function SceneWindow({ store, talks, episode, scene, startShot, startEdit
         </aside>
         {!narrow && <Divider label="Timeline height" direction="down" grows={-1} size={lanes} min={120} max={Math.min(whole, tallest)} normal={Math.min(whole, tallest)} onSize={setTall} />}
         <section className="st-scene-time" aria-label="Scene timeline">
-          <div className="st-tools">
-            <IconButton name="Split" keys="S" onClick={split}><Scissors aria-hidden /></IconButton>
-            <IconButton name="Delete" keys="⌫" onClick={drop}><Trash2 aria-hidden /></IconButton>
-            <Menu items={sounds.map(({ name, sound, seconds }) => ({ name, onSelect: () => {
-              const cue: Cue = { id: newId("cue"), name, sound, version: 1, at: Math.min(frame, length - 12), length: Math.round(seconds * second), volume: -8, fade: 0.2 }
-              change("sound", (one) => editScene(one, scene.id, (now) => ({ ...now, effects: [...now.effects, cue] })))
-              setChosen({ kind: "cue", id: cue.id })
-              setSide("edit")
-            } }))}>
-              <button type="button" className="cr-button label" data-look="bare"><Plus aria-hidden />Sound</button>
-            </Menu>
-            <span className="st-gap" />
-            {!narrow && <ZoomControl value={pixels} min={0.5} max={24} onChange={setZoom} onFit={() => setZoom(null)} />}
-          </div>
-          <div className="st-lanes" style={{ height: narrow ? whole : lanes }}>
-            <Timeline
-              revision={show.revision}
-              tracks={rows}
-              clips={clips}
-              rate={rate}
-              length={length}
-              playhead={frame}
-              pixelsPerFrame={pixels}
-              selected={[chosen.kind === "line" ? `line:${chosen.id}` : chosen.kind === "cut" ? "" : chosen.id]}
-              joins={joinsOf(all, chosen.kind === "cut" ? chosen.id : null)}
-              bands={[all.map(({ shot, start, label }) => ({ id: shot.id, from: start, to: start + shot.length, name: `${label}  ${shot.what}`, on: shot.id === at.shot.id }))]}
-              onBand={(id) => pick([id])}
-              compact={compact}
-              playing={playing}
-              onSeek={(to) => (setPlaying(false), seek(to))}
-              onSelect={pick}
-              onChange={(clip) => change("move", (one) => movedClip(one, episode, all, offset, { revision: show.revision, tracks, clips }, clip))}
-              onDelete={drop}
-              onZoom={(to) => setZoom(Math.min(24, Math.max(0.5, to)))}
-              onJoin={(join) => cut(all.find(({ start }) => start === join.at)!.shot.id)}
-            />
-          </div>
+          <Tabs
+            label="Timeline or sounds"
+            value={below}
+            onChange={setBelow}
+            end={below === "timeline" ? (
+              <>
+                <IconButton name="Split" keys="S" onClick={split}><Scissors aria-hidden /></IconButton>
+                <IconButton name="Delete" keys="⌫" onClick={drop}><Trash2 aria-hidden /></IconButton>
+                <span className="st-gap" />
+                {!narrow && <ZoomControl value={pixels} min={0.5} max={24} onChange={setZoom} onFit={() => setZoom(null)} />}
+              </>
+            ) : (
+              <>
+                <span className="st-gap" />
+                {!narrow && <Select look="bare" label="Kind of sound" value={kind} options={kinds} onChange={(to) => setKind(to as typeof kind)} />}
+                <TextField label="Find or describe a sound" placeholder="Find or describe" value={find} onChange={(event) => setFind(event.target.value)} />
+              </>
+            )}
+            tabs={[
+              { value: "timeline", name: "Timeline", kept: true, panel: (
+                <div className="st-lanes" style={{ height: tallness }}>
+                  <Timeline
+                    revision={show.revision}
+                    tracks={tracks}
+                    clips={clips}
+                    rate={rate}
+                    length={length}
+                    playhead={frame}
+                    pixelsPerFrame={pixels}
+                    selected={[chosen.kind === "line" ? `line:${chosen.id}` : chosen.kind === "cut" ? "" : chosen.id]}
+                    joins={joinsOf(all, chosen.kind === "cut" ? chosen.id : null)}
+                    bands={[all.map(({ shot, start, label }) => ({ id: shot.id, from: start, to: start + shot.length, name: `${label}  ${shot.what}`, on: shot.id === at.shot.id }))]}
+                    onBand={(id) => pick([id])}
+                    compact={compact}
+                    playing={playing}
+                    onSeek={(to) => (setPlaying(false), seek(to))}
+                    onSelect={pick}
+                    onChange={(clip) => change("move", (one) => movedClip(one, episode, all, offset, { revision: show.revision, tracks, clips }, clip))}
+                    onDelete={drop}
+                    onZoom={(to) => setZoom(Math.min(24, Math.max(0.5, to)))}
+                    onJoin={(join) => cut(all.find(({ start }) => start === join.at)!.shot.id)}
+                  />
+                </div>
+              ) },
+              { value: "sounds", name: "Sounds", panel: (
+                <div className="st-sounds" style={{ height: tallness }}>
+                  <SoundList sounds={listedSounds.filter((one) => kind === "all" || one.kind === kind)} find={find} hearing={hearing} onHear={listen} onAdd={(id) => add(cueFrom(id, soundAt))} onMake={(name) => add(cueFrom(nearest(name), soundAt, `${name[0]!.toUpperCase()}${name.slice(1)}`))} />
+                </div>
+              ) },
+            ]}
+          />
         </section>
       </div>
     </FocusWindow>

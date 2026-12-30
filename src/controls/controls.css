@@ -75,7 +75,10 @@
 .cr-tooltip { z-index: 60; display: flex; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--ink); color: var(--on-ink); font-family: var(--font-sans); font-size: var(--size-small); line-height: var(--line-small); }
 .cr-tooltip .cr-keys { color: inherit; opacity: 0.75; }
 
-.cr-tab-list { display: flex; gap: var(--space-5); padding: 0 var(--space-4); }
+.cr-tab-row { display: flex; align-items: center; }
+.cr-tab-end { flex: 1; display: flex; align-items: center; min-width: 0; }
+.cr-tab-panel[data-state="inactive"] { display: none; }
+.cr-tab-list { flex: none; display: flex; gap: var(--space-5); padding: 0 var(--space-4); }
 .cr-tab { height: 36px; padding: 0; background: none; color: var(--ink-quiet); font-size: var(--size-label); font-weight: var(--weight-label); }
 .cr-tab[data-state="active"] { color: var(--ink); box-shadow: inset 0 -2px var(--ink); }
 @media (hover: hover) { .cr-tab:hover { color: var(--ink); } }

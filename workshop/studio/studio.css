@@ -176,6 +176,11 @@
 .st-scene-view .cr-viewer { flex: 1; min-width: 0; height: auto; }
 .st-scene-view[data-recording]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--now); pointer-events: none; }
 .st-recording { position: absolute; left: 12px; top: 12px; padding: var(--space-2) 10px; border-radius: 99px; background: var(--now); color: var(--on-now); font-size: var(--size-body); }
+.st-scene-time .cr-tab-row { gap: var(--space-4); height: 40px; padding: 0 var(--space-3) 0 var(--space-4); }
+.st-scene-time .cr-tab-list { padding: 0; }
+.st-scene-time .cr-tab-end { gap: var(--space-2); }
+.st-scene-time .cr-tab-end .cr-field { width: 220px; min-width: 0; flex: 0 1 220px; }
+.st-sounds { overflow: auto; margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); scrollbar-width: thin; scrollbar-color: var(--field-hover) transparent; }
 .st-scene-time .st-lanes { flex: none; margin-bottom: var(--space-3); }
 .st-scene-side { grid-area: side; min-width: 0; min-height: 0; padding: 0 var(--space-4) var(--space-4); }
 .st-scene[data-narrow] { display: flex; flex-direction: column; overflow: auto; }

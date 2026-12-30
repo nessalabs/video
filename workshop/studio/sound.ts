@@ -125,6 +125,67 @@ const voices: Record<SoundName, Voice> = {
     return all
   },
   drone: (ctx, out, at, length, version) => [1, 1.498, 2.003].map((over) => tone(ctx, out, at, length, "triangle", (keys[version % 5]! / 2) * over, 0.08, 1.5, 1.5)),
+  rain: (ctx, out, at, length, version) => {
+    const all: AudioScheduledSourceNode[] = [noise(ctx, out, at, length, "highpass", 1500 + version * 300, 0.3, 0.07).source]
+    for (let t = 0.05; t < length; t += 0.07 + ((t * 11.3 + version) % 1) * 0.16) all.push(tone(ctx, out, at + t, 0.03, "sine", 1100 + ((t * 977) % 1) * 1400, 0.03, 0.002, 0.026))
+    return all
+  },
+  wind: (ctx, out, at, length, version) => {
+    const { source, gain, filter } = noise(ctx, out, at, length, "bandpass", 340, 1.6, 0.2)
+    for (let t = 0; t < length; t += 1.7) {
+      const gust = (t * 0.37 + version * 0.21) % 1
+      gain.gain.linearRampToValueAtTime(0.16 + gust * 0.4, at + t + 1.2)
+      filter.frequency.linearRampToValueAtTime(300 + gust * 420, at + t + 1.2)
+    }
+    return [source]
+  },
+  gulls: (ctx, out, at, length, version) => {
+    const all: AudioScheduledSourceNode[] = []
+    for (let t = 0; t < length - 0.3; t += t % 2.6 < 0.8 ? 0.4 : 1.8) {
+      const one = tone(ctx, out, at + t, 0.3, "triangle", 1150 + version * 90, 0.07, 0.04, 0.12)
+      one.frequency.linearRampToValueAtTime(1500 + version * 90, at + t + 0.1)
+      one.frequency.linearRampToValueAtTime(900 + version * 60, at + t + 0.3)
+      all.push(one)
+    }
+    return all
+  },
+  thunder: (ctx, out, at, length, version) => {
+    const { source, gain } = noise(ctx, out, at, length, "lowpass", 130 + version * 25, 0.6, 0)
+    gain.gain.setValueAtTime(0, at)
+    for (const [when, loud] of [[0.08, 1.4], [0.5, 0.5], [0.9, 1.1], [length, 0]] as const) gain.gain.linearRampToValueAtTime(loud, at + Math.min(when, length))
+    return [source]
+  },
+  steps: (ctx, out, at, length, version) => {
+    const all: AudioScheduledSourceNode[] = []
+    for (let t = 0; t < length - 0.1; t += 0.58 - version * 0.03) all.push(tone(ctx, out, at + t, 0.09, "sine", 86 + version * 8, 0.4, 0.004, 0.08), noise(ctx, out, at + t, 0.04, "bandpass", 1300, 1, 0.12).source)
+    return all
+  },
+  door: (ctx, out, at, length, version) => {
+    const hinge = tone(ctx, out, at, length * 0.6, "sawtooth", 210 + version * 24, 0.03, 0.1, 0.2)
+    hinge.frequency.linearRampToValueAtTime(330 + version * 24, at + length * 0.6)
+    return [hinge, tone(ctx, out, at + length * 0.7, 0.16, "sine", 74, 0.6, 0.004, 0.14), noise(ctx, out, at + length * 0.7, 0.07, "lowpass", 900, 0.7, 0.3).source]
+  },
+  clock: (ctx, out, at, length, version) => {
+    const all: AudioScheduledSourceNode[] = []
+    for (let i = 0; i * 0.5 < length - 0.05; i++) all.push(tone(ctx, out, at + i * 0.5, 0.03, "square", (i % 2 ? 1500 : 1900) + version * 80, 0.05, 0.001, 0.028))
+    return all
+  },
+  fire: (ctx, out, at, length, version) => {
+    const all: AudioScheduledSourceNode[] = [noise(ctx, out, at, length, "lowpass", 480 + version * 60, 0.5, 0.14).source]
+    for (let t = 0.1; t < length; t += 0.09 + ((t * 17.3 + version) % 1) * 0.4) all.push(noise(ctx, out, at + t, 0.02, "highpass", 1800, 0.7, 0.2).source)
+    return all
+  },
+  heart: (ctx, out, at, length, version) => {
+    const all: AudioScheduledSourceNode[] = []
+    const beat = 1.05 - version * 0.07
+    for (let t = 0; t < length - 0.4; t += beat) all.push(tone(ctx, out, at + t, 0.13, "sine", 58, 0.6, 0.01, 0.11), tone(ctx, out, at + t + 0.24, 0.12, "sine", 50, 0.4, 0.01, 0.1))
+    return all
+  },
+  crowd: (ctx, out, at, length, version) => [420, 760, 1250].map((frequency, i) => {
+    const { source, gain } = noise(ctx, out, at, length, "bandpass", frequency + version * 30, 3, 0.12)
+    for (let t = 0; t < length; t += 0.21) gain.gain.linearRampToValueAtTime(0.05 + ((t * (7.7 + i) + version) % 1) * 0.16, at + t)
+    return source
+  }),
 }
 
 export type Playing = { stop: () => void }
@@ -190,6 +251,16 @@ const shape: Record<SoundName, (t: number, version: number) => number> = {
   strings: (t) => 0.35 + 0.35 * Math.sin(((t % 4) / 4) * Math.PI),
   piano: (t) => 0.8 * Math.exp(-(t % 1.15) * 2.4) + 0.08,
   drone: () => 0.5,
+  rain: (t, v) => 0.35 + ((t * 17.3 + v) % 1) * 0.2,
+  wind: (t, v) => 0.25 + 0.45 * Math.sin(t * 0.9 + v) ** 2,
+  gulls: (t) => (t % 2.6 < 0.75 ? 0.7 * Math.sin(((t % 0.4) / 0.4) * Math.PI) : 0.04),
+  thunder: (t) => (t < 0.1 ? 1 : Math.exp(-t * 0.6)),
+  steps: (t) => (t % 0.55 < 0.1 ? 0.8 : 0.04),
+  door: (t) => (t < 1.2 ? 0.25 : t < 1.6 ? 0.9 : 0.04),
+  clock: (t) => (t % 0.5 < 0.06 ? 0.6 : 0.03),
+  fire: (t, v) => 0.25 + ((t * 23.1 + v) % 1 < 0.15 ? 0.4 : 0),
+  heart: (t) => (t % 1 < 0.13 ? 0.9 : t % 1 > 0.24 && t % 1 < 0.36 ? 0.6 : 0.03),
+  crowd: (t, v) => 0.35 + ((t * 7.7 + v) % 1) * 0.25,
 }
 
 export function usePeaks() {

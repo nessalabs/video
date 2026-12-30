@@ -47,6 +47,15 @@
 @media (prefers-reduced-motion: reduce) { .cr-take-progress[data-unknown] span { width: 100%; animation: none; opacity: 0.4; } }
 
 .cr-edits header { display: flex; align-items: center; justify-content: space-between; min-height: var(--control); margin-bottom: var(--space-2); }
+.cr-sounds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 2px var(--space-4); font-family: var(--font-sans); }
+.cr-sounds li { display: flex; align-items: center; min-width: 0; height: 36px; padding-right: 2px; border-radius: var(--radius-control); }
+.cr-sounds li > button:first-child { flex: 1; display: flex; align-items: center; gap: var(--space-3); min-width: 0; height: 100%; padding: 0 var(--space-3); border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; }
+.cr-sounds li > button:first-child span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-sounds svg { flex: none; width: 14px; height: 14px; }
+.cr-sound-length { color: var(--ink-quiet); font-variant-numeric: tabular-nums; }
+.cr-sounds li[data-on] { background: var(--field); }
+@media (hover: hover) { .cr-sounds li:hover:not([data-on]) { background: var(--lane); } }
+
 .cr-edits h3, .cr-section h3, .cr-transcript h3 { margin: 0; }
 .cr-edits ul { list-style: none; margin: 0 calc(-1 * var(--space-3)); padding: 0; }
 .cr-edits li { display: flex; align-items: center; padding-right: var(--space-2); border-radius: var(--radius-control); min-height: 32px; }

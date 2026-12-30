@@ -44,7 +44,9 @@ import zoomControlCode from "../examples/zoom-control.tsx?raw"
 import Keyframes from "../examples/keyframes.tsx"
 import keyframesCode from "../examples/keyframes.tsx?raw"
 import MediaItem from "../examples/media-item.tsx"
+import SoundList from "../examples/sound-list.tsx"
 import mediaItemCode from "../examples/media-item.tsx?raw"
+import soundListCode from "../examples/sound-list.tsx?raw"
 import PromptBox from "../examples/prompt-box.tsx"
 import promptBoxCode from "../examples/prompt-box.tsx?raw"
 import Take from "../examples/take.tsx"
@@ -155,6 +157,7 @@ export const catalogue: readonly { name: string; items: readonly Item[] }[] = [
     name: "Library",
     items: [
       { name: "Media item", id: "media-item", layout: "wide", note: "Move across a shot to skim it.", Example: MediaItem, code: mediaItemCode },
+      { name: "Sound list", id: "sound-list", layout: "wide", note: "Click to hear one. What is not there can be made.", Example: SoundList, code: soundListCode },
     ],
   },
   {

@@ -4,12 +4,10 @@ import { packedOrder, type ClipSpan, type Shape } from "../../src/timeline/model
 import { editEpisode, editScene, editShot, newId, type Cue, type Episode, type Placed, type Scene, type Shot, type Show } from "./show.ts"
 import { speechPeaks, talking, type Heard } from "./sound.ts"
 
-export const tracks: readonly TimelineTrack[] = [
+const row = (id: string, name: string): TimelineTrack => ({ id, kind: "music", name, height: 32 })
+const base: readonly TimelineTrack[] = [
   { id: "picture", kind: "picture", name: "Picture", packed: true, height: 60 },
   { id: "voice", kind: "voice", name: "Voice", height: 32 },
-  { id: "effects", kind: "music", name: "Effects", height: 32 },
-  { id: "effects-2", kind: "music", name: "More effects", height: 32 },
-  { id: "music", kind: "music", name: "Music", height: 32 },
 ]
 
 const making = (shot: Shot) => shot.life.job !== null
@@ -35,22 +33,25 @@ export function clipsOf(all: readonly Placed[], episode: Episode, offset: number
     clips[last] = { ...clips[last]!, peaks: peaks(cue.sound, cue.version, cue.length), sourceLength: cue.length, sourceStart: from - start, gain: 10 ** (cue.volume / 20) * 2.4 }
     heard.push({ id: cue.id, sound: cue.sound, version: cue.version, start: from, length, volume: cue.volume, fade: cue.fade })
   }
-  for (const scene of scenes) {
-    const start = all.find((one) => one.scene === scene)!.sceneStart
-    let free = 0
-    for (const cue of [...scene.effects].sort((a, b) => a.at - b.at)) {
-      const clash = cue.at < free
-      put(cue, start + cue.at, clash ? "effects-2" : "effects")
-      if (!clash) free = cue.at + cue.length
+  const lay = (cues: readonly { cue: Cue; start: number }[], id: string, name: string) => {
+    const lanes: { from: number; to: number }[][] = [[]]
+    for (const { cue, start } of cues) {
+      const free = lanes.findIndex((taken) => taken.every(({ from, to }) => to <= start || start + cue.length <= from))
+      const lane = free < 0 ? lanes.length : free
+      ;(lanes[lane] ??= []).push({ from: start, to: start + cue.length })
+      put(cue, start, lane ? `${id}-${lane + 1}` : id)
     }
+    return lanes.map((_, lane) => row(lane ? `${id}-${lane + 1}` : id, lane ? `${name} ${lane + 1}` : name)).filter((track, lane) => !lane || clips.some((clip) => clip.track === track.id))
   }
-  for (const cue of episode.music) put(cue, cue.at - offset, "music")
+  const effects = lay(scenes.flatMap((scene) => scene.effects.map((cue) => ({ cue, start: all.find((one) => one.scene === scene)!.sceneStart + cue.at }))), "effects", "Effects")
+  const music = lay(episode.music.map((cue) => ({ cue, start: cue.at - offset })), "music", "Music")
+  const tracks = [...base, ...effects, ...(clips.some(({ track }) => track === "music") ? music : [])]
   const seen = new Set<string>()
   return { clips: clips.filter((clip) => {
     const after = clips.some((other) => other !== clip && other.track === clip.track && other.track !== "picture" && seen.has(other.id) && other.start < clip.start + clip.length && clip.start < other.start + other.length)
     if (!after) seen.add(clip.id)
     return !after
-  }), heard, total }
+  }), tracks, heard, total }
 }
 
 export const joinsOf = (all: readonly Placed[], chosen: string | null): Join[] =>

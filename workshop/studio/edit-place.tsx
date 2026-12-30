@@ -2,7 +2,7 @@ import { Copy, ChevronLeft, ChevronRight, Maximize2, Scissors, Trash2 } from "lu
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Divider, IconButton, SceneList, Timeline, timelineFit, Transport, Viewer, ZoomControl, type MenuItem } from "../../src/index.ts"
 import { usePlayback } from "../editor/clock.ts"
-import { clipsOf, copyShot, joinsOf, movedClip, shift, splitShot, tracks, without } from "./clips.ts"
+import { clipsOf, copyShot, joinsOf, movedClip, shift, splitShot, without } from "./clips.ts"
 import type { Chosen } from "./edit-panel.tsx"
 import { sceneSays, stageWord } from "./finish.tsx"
 import { characterOf, firstName, inScene, placed, rate, worldOf, type Episode } from "./show.ts"
@@ -34,7 +34,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
   const pixels = zoom ?? fit
   const strips = useStrips(shots, show)
   const peaks = usePeaks()
-  const { clips, heard } = useMemo(() => clipsOf(all, episode, 0, strips, peaks, (id) => firstName(characterOf(show, id)!)), [all, episode, strips, peaks, show.characters])
+  const { clips, heard, tracks } = useMemo(() => clipsOf(all, episode, 0, strips, peaks, (id) => firstName(characterOf(show, id)!)), [all, episode, strips, peaks, show.characters])
 
   const [over, setOver] = useState<{ scene: string; shot: string | null } | null>(null)
   const [loop, setLoop] = useState<{ from: number; to: number; at: number } | null>(null)
@@ -151,7 +151,7 @@ export function EditPlace({ store, episode, busy, watching, onWatching, onOpen }
         <div className="st-lanes">
           <Timeline
             revision={show.revision}
-            tracks={tracks.filter(({ id }) => id !== "effects-2" || clips.some(({ track }) => track === id))}
+            tracks={tracks}
             clips={clips}
             rate={rate}
             length={length}
