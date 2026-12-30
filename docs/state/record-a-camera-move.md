@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: A recorded move is held apart from the shot until it is kept.
 parent: video
-sourceRevision: "4ad576f6131098ee32ae2625cddcc65ad2258d45"
+sourceRevision: "e0b4aa5b179e50d11cd6c69772e33e0f2899ac5e"
 sources:
   - src/studio/model/camera-recording.ts
   - src/studio/model/camera-recording.test.ts

@@ -5,7 +5,7 @@ kind: statechart
 status: implemented
 summary: A drag shows a preview and changes the project once, on release.
 parent: video
-sourceRevision: "4ad576f6131098ee32ae2625cddcc65ad2258d45"
+sourceRevision: "e0b4aa5b179e50d11cd6c69772e33e0f2899ac5e"
 sources:
   - src/timeline/model/clip-drag.ts
   - src/timeline/model/clips.ts
