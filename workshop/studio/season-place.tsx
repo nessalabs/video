@@ -70,12 +70,12 @@ export function SeasonPlace({ store, season, section, active, episodes, asked, o
         label: "Story",
         blocks: seasonBlocks(season),
         headName: "Episode",
-        hints: { head: "Title of the episode", lead: "What has changed by the end", text: "What happens" },
+        hints: { head: "Title of the episode", lead: "What has changed by the end", text: "What happens, or # for an episode" },
         onChange: (blocks) => edit("story", (now) => writeSeason(now, blocks), `${season.id}:story`),
         onSettle: settle,
         number: (i) => (season.episodes[i] ? <IconButton name={`Open the script of episode ${i + 1}`} onClick={() => go("script", { episode: season.episodes[i]!.id })}>{i + 1}</IconButton> : i + 1),
       }}
-      foot={() => <Button look="bare" icon={<Plus aria-hidden />} onClick={add}>New episode</Button>}
+      add={{ name: "New episode", onAdd: add }}
     />
   )
   return (

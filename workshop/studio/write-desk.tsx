@@ -22,7 +22,8 @@ export type WriteDeskProps = {
   episodes?: ReactNode
   length?: string
   corner?: ReactNode
-  foot: (openFile: () => void) => ReactNode
+  add: { name: string; onAdd: () => void }
+  foot?: (openFile: () => void) => ReactNode
   floating?: ReactNode
 }
 
@@ -34,7 +35,7 @@ function save(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-export function WriteDesk({ store, active, name, header, page, hold, cuts, plan, episodes, length, corner, foot, floating }: WriteDeskProps) {
+export function WriteDesk({ store, active, name, header, page, hold, cuts, plan, episodes, length, corner, add, foot, floating }: WriteDeskProps) {
   const { show, go, tools, alone, onAlone, onReading } = useContext(Around)
   const [beside, setBeside] = useState<"plan" | "episodes" | "aside" | null>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -86,6 +87,7 @@ export function WriteDesk({ store, active, name, header, page, hold, cuts, plan,
               { name: store.last ? `Undo ${store.last}` : "Undo", keys: "⌘Z", disabled: !store.last, onSelect: store.undo },
               { name: store.next ? `Redo ${store.next}` : "Redo", keys: "⇧⌘Z", disabled: !store.next, onSelect: store.redo },
               "divider",
+              { name: add.name, onSelect: add.onAdd },
               ...(plan ? [{ name: "Plan", onSelect: () => setBeside("plan") }] : []),
               ...(episodes ? [{ name: "Episodes", onSelect: () => setBeside("episodes") }] : []),
               { name: "Set aside", onSelect: () => setBeside("aside") },
@@ -106,10 +108,20 @@ export function WriteDesk({ store, active, name, header, page, hold, cuts, plan,
         event.target.value = ""
       }} />
       <div className="st-floats">
-        <article className="st-page st-sheet" onKeyDown={walkLines}>
+        <article
+          className="st-page st-sheet"
+          onKeyDown={walkLines}
+          onMouseDown={(event) => {
+            const target = event.target as HTMLElement
+            const last = event.currentTarget.querySelector(".cr-block:last-child")
+            if (event.button || !last || target.closest("button, .st-words") || !(target === event.currentTarget || target.closest(".st-foot")) || event.clientY < last.getBoundingClientRect().bottom) return
+            event.preventDefault()
+            hold.current?.end()
+          }}
+        >
           {header}
           <Page {...page} ref={hold} speakers={listed(show)} onAside={aside} aside={cuts.texts} onAsk={(question, page, at, turn) => new Promise((done) => setTimeout(() => done(ideas(show, page, at, question, turn, !!page.length )), 900))} centred={alone} onPlace={onReading} fresh={() => newId("written")} />
-          <div className="st-foot">{foot(() => file.current?.click())}{count > 0 && <span className="st-words small st-quiet">{count === 1 ? "1 word" : `${count} words`}{length && `, ${length}`}</span>}</div>
+          <div className="st-foot">{foot?.(() => file.current?.click())}{count > 0 && <span className="st-words small st-quiet">{count === 1 ? "1 word" : `${count} words`}{length && `, ${length}`}</span>}</div>
         </article>
         {notice > 0 && <div className="st-notice"><div className="cr-float label" role="status">Set aside{!alone && <Button look="bare" onClick={() => (setNotice(0), setBeside("aside"))}>Show</Button>}</div></div>}
         {floating}

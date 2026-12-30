@@ -10,11 +10,11 @@ import { Button } from "../controls/button.tsx"
 import { Select } from "../controls/menu.tsx"
 import { Options } from "./options.tsx"
 import { noAsks, showing, step, type Option } from "./model/ask.ts"
-import { answered, backspace, blockOf, blocksIn, enter, fromText, helper, named, put, question, shownAs, start, tab, takeOut, toText, turn, typed, untab, type Block, type BlockKind, type Press, type Rules, type Speaker } from "./model/page.ts"
+import { answered, atEnd as endOf, backspace, blockOf, blocksIn, enter, fromText, helper, named, put, question, shownAs, start, tab, takeOut, toText, turn, typed, untab, type Block, type BlockKind, type Press, type Rules, type Speaker } from "./model/page.ts"
 
 export type { Block, BlockKind } from "./model/page.ts"
 export type PageSpeaker = Speaker & { note?: string; picture?: ReactNode }
-export type PageHandle = { reveal: (ref: string, focus?: boolean) => void; put: (text: string, atEnd?: boolean) => void; focus: () => void }
+export type PageHandle = { reveal: (ref: string, focus?: boolean) => void; put: (text: string, atEnd?: boolean) => void; focus: () => void; end: () => void }
 export type PageProps = {
   label: string
   blocks: readonly Block[]
@@ -382,6 +382,9 @@ export function Page(props: PageProps) {
       bring(text)
     },
     focus: () => view.current?.focus(),
+    end: () => {
+      if (send(view.current && endOf(view.current.state))) view.current!.focus()
+    },
   }), [])
 
   let heads = -1

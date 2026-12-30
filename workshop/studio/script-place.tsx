@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useContext, useEffect, useRef, useState } from "react"
 import { Button, FloatingBox, IconButton, LineList, Menu, MentionBox, Pacing, Writing, type PageHandle } from "../../src/index.ts"
 import { looksLikeScript } from "../../src/studio/model/script.ts"
@@ -84,7 +84,7 @@ export function ScriptPlace({ store, episode, active, asked, onAsked }: { store:
         blocks,
         headFirst: true,
         headName: "Scene",
-        hints: { head: "Where it is", lead: "What happens. Type a name and a colon for a line.", text: "What we see, or a name and a colon", said: "What they say" },
+        hints: { head: "Where it is", lead: "What happens. Type a name and a colon for a line.", text: "What we see, a name and a colon, or # for a scene", said: "What they say" },
         onChange: write,
         onSettle: settled,
         onMeet: introduce,
@@ -125,9 +125,9 @@ export function ScriptPlace({ store, episode, active, asked, onAsked }: { store:
           )}
         </div>
       }
+      add={{ name: "New scene", onAdd: () => newScene(null) }}
       foot={(openFile) => (
         <>
-          <Button look="bare" icon={<Plus aria-hidden />} onClick={() => newScene(null)}>New scene</Button>
           {!episode.scenes.length && <Button look="bare" onClick={openFile}>Open a script</Button>}
           {!episode.scenes.length && planned.length > 0 && <Button look="bare" onClick={() => send(planned.map((one) => (/[.!?]$/.test(one) ? one : `${one}.`)).join(" "))}>Draft it from the plan</Button>}
         </>

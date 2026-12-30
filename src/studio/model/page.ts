@@ -167,6 +167,13 @@ export const backspace: Press = (state, rules) => {
   return tr.join(start).scrollIntoView()
 }
 
+export function atEnd(state: EditorState): Transaction {
+  const tr = state.tr
+  const last = blockOf(tr.doc.lastChild!)
+  if (last.text) tr.insert(tr.doc.content.size, nodeOf(blank("text")))
+  return tr.setSelection(TextSelection.create(tr.doc, tr.doc.content.size - 1)).scrollIntoView()
+}
+
 export const turn = (state: EditorState, kind: BlockKind, who: string | null = null, text?: string): Transaction => {
   const { start, node } = place(state)
   const tr = state.tr

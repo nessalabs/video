@@ -13,6 +13,7 @@ const ratio = (a, b) => {
 const pairs = [
   ...["window", "ground", "lane", "raised", "field", "field-hover"].flatMap((on) => [["ink", on, 4.5], ["ink-quiet", on, 4.5]]),
   ...["ground", "lane", "raised"].flatMap((on) => [["problem", on, 4.5], ["edge", on, 3], ["focus", on, 3], ["now", on, 3]]),
+  ["suggested", "ground", 4.5], ["suggested", "lane", 4.5],
   ["on-ink", "ink", 4.5], ["on-now", "now", 4.5],
   ...["picture", "voice", "music", "words"].flatMap((kind) => [[`on-${kind}`, kind, 4.5], ["ink", kind, 3], ["now", kind, 1.5]]),
 ]

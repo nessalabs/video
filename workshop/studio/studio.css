@@ -141,7 +141,7 @@
 :is(.st-sheet, .st-title) .cr-writing:is(:hover, :focus-visible) { background: none; }
 .st-corner { flex: none; display: flex; align-items: center; gap: var(--space-1); }
 .st-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0 -10px; }
-.st-words { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-words { margin-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .st-beside { position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100cqh; padding: var(--space-3) var(--space-4) var(--space-4); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--field-hover) transparent; }
 .st-beside > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
 .st-beside > header .cr-button { margin-right: calc(-1 * var(--space-3)); }

@@ -38,6 +38,7 @@ stateDiagram-v2
 
 - `step(asks, event)` in `ask.ts` owns the turns. A turn is never used twice, so an answer to an older one is dropped.
 - Options show only while the question reads as it did when it was asked.
+- An option has its own colour until it is taken. Then it is the writer's text like any other.
 - An option takes the question's place. Nothing else on the page moves.
 - Setting an option aside leaves the others there. Whether it is set aside is read from what is set aside, not remembered.
 - Writing goes on while Nessa thinks. Enter starts the next paragraph.

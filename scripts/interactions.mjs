@@ -884,6 +884,17 @@ inStudio("nothing stands above a page to write on, and what does stand around it
   await until("and come back", async () => (await seen()) === 1)
 })
 
+inStudio("a click below the last words goes on writing, and # starts a scene", "#/script/s1/e3", async (page) => {
+  const before = await written(page)
+  assert.equal(await page.locator(".st-sheet").getByRole("button", { name: "New scene" }).count(), 0)
+  await page.locator(".st-foot").scrollIntoViewIfNeeded()
+  const last = await centre(page.locator(".cr-block").last())
+  for (let i = 0; i < 2; i++) await page.mouse.click(last.cx, last.y + last.height + 24)
+  assert.equal(await page.locator(".cr-block").count(), before.length + 1)
+  await type(page, "She waits.", "# The harbour office", "Closed.")
+  assert.deepEqual(await written(page), [...before, "She waits.", "# The harbour office", "Closed."])
+})
+
 const askHere = async (page, question) => {
   await page.getByText("Mara takes it in").click()
   await page.keyboard.press("End")
@@ -898,9 +909,13 @@ inStudio("@nessa offers a few options, and the one chosen takes the question's p
   const count = await page.locator(".st-words").innerText()
   await askHere(page, "what happens?")
   assert.equal(await page.locator(".st-words").innerText(), count, "a question is not counted as the script")
+  const colour = (target) => target.evaluate((node) => getComputedStyle(node).color)
+  const ours = await colour(page.locator(".cr-block-text").first())
+  for (const option of await page.locator(".cr-option-text").all()) assert.notEqual(await colour(option), ours, "an option does not look like the script")
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("Enter")
+  assert.equal(await colour(page.locator(".cr-block-text").filter({ hasText: "The phone rings" })), ours, "a taken option does")
   const at = before.indexOf("Mara takes it in") + 1
   const after = await written(page)
   assert.deepEqual(after, [...before.slice(0, at), "The phone rings, and nobody moves.", "Mara: Leave it.", ...before.slice(at)])
@@ -1010,7 +1025,7 @@ inStudio("a season is written on one page", "#/season/s1/-/-/story", async (page
   await page.keyboard.press("Control+Home")
   await page.keyboard.press("End")
   await page.keyboard.press("Control+End")
-  await button(page, "New episode").first().click()
+  await more(page, "New episode")
   await type(page, "The hearing", "Everyone has to say it.", "June stands up.", "Bram sits down.")
   await reads(page, ["# The hearing", "Everyone has to say it.", "June stands up.", "Bram sits down."])
   await more(page, "Episodes")

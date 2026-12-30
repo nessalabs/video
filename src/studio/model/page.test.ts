@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { TextSelection, type EditorState } from "prosemirror-state"
-import { answered, backspace, blocksIn, enter, fromText, put, question, shownAs, start, tab, takeOut, toText, turn, typed, untab, words, type Block, type Press, type Rules } from "./page.ts"
+import { answered, atEnd, backspace, blocksIn, enter, fromText, put, question, shownAs, start, tab, takeOut, toText, turn, typed, untab, words, type Block, type Press, type Rules } from "./page.ts"
 
 const speakers = [{ id: "m", name: "Mara Voss" }, { id: "j", name: "June Voss" }]
 let made = 0
@@ -177,6 +177,18 @@ test("an option takes the question's place, and nothing else moves", () => {
   }
   const state = start([block("head", "ab"), block("ask", "why", null, "q")], own)
   assert.deepEqual(blocksIn(state.apply(answered(state, "q", [])!).doc).map(({ kind, text }) => [kind, text]), [["head", "ab"], ["text", ""]])
+})
+
+test("writing goes on below the last words, in one empty block", () => {
+  for (const page of [[block("head", "a")], [block("head", "a"), block("said", "b", "m")], [block("head", "a"), block("ask", "b", null, "q")], [block("head", "a"), block("text", "")], [block("head", "")]]) {
+    const state = start(page, own)
+    const once = state.apply(atEnd(state))
+    const all = blocksIn(once.doc)
+    assert.equal(all[all.length - 1]!.text, "")
+    assert.equal(all.length, page.length + (page[page.length - 1]!.text ? 1 : 0))
+    assert.equal(once.selection.$from.index(0), all.length - 1)
+    assert.deepEqual(blocksIn(once.apply(atEnd(once)).doc), all)
+  }
 })
 
 test("a copied question comes back a question, and is not counted as words", () => {
